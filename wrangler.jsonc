@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "simplerepos",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-21",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {"binding": "ASSETS", "directory": ".open-next/assets"},
+  "artifacts": [{"binding": "ARTIFACTS", "namespace": "simplerepos"}],
+  "d1_databases": [{"binding": "DB", "database_name": "simplerepos", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "drizzle"}],
+  "vars": {"ACCESS_TEAM_DOMAIN": "", "ACCESS_AUD": ""}
+}
