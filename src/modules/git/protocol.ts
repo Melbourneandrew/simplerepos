@@ -44,7 +44,7 @@ function malformed(message: string): never {
 }
 
 // git-check-ref-format rules; no trimming, normalization, or ASCII-only names.
-function validRefName(name: string): boolean {
+export function validRefName(name: string): boolean {
   return (
     name.includes("/") &&
     // biome-ignore lint/suspicious/noControlCharactersInRegex: Git forbids ASCII controls in ref names.
