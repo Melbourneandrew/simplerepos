@@ -25,7 +25,7 @@ All routes are dynamically server-rendered. Application interaction uses server 
 
 ## Backend integration progress
 
-Primary-D1 persistence and the browser identity backend now have isolated tests and forward migrations. [Persistence boundaries](docs/persistence.md) and [browser identity](docs/auth.md) describe their contracts and failure recovery. The preview views are not yet wired to these services; live Access policy/audience, repository storage, Git transport and hosted verification remain unfinished. Backend test success is not a ready Git host.
+Primary-D1 persistence, browser identity and the repository backend have isolated tests. [Persistence boundaries](docs/persistence.md), [browser identity](docs/auth.md) and [repository storage/reads](docs/repositories.md) describe their contracts and recovery. Repository provisioning, permission-filtered directories and immutable content/raw/history reads are implemented; the preview views are not yet wired to them. First-push default reconciliation, Git transport, live Access/resources and hosted verification remain unfinished. Backend test success is not a ready Git host.
 
 ## Stack and layout
 
