@@ -125,3 +125,18 @@ export const repositoryInitializations = sqliteTable(
   },
   (t) => [check("initialization_status", sql`${t.status} in ('pending','uncertain','complete')`)],
 );
+
+// Retain terminal request identity after confirmed-absent capacity release.
+export const releasedRepositoryRequests = sqliteTable(
+  "released_repository_requests",
+  {
+    ownerId: text("owner_id")
+      .notNull()
+      .references(() => users.id),
+    requestKey: text("request_key").notNull(),
+    repositoryId: text("repository_id").notNull(),
+    artifactName: text("artifact_name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.ownerId, t.requestKey] })],
+);
