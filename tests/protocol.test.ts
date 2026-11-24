@@ -76,7 +76,7 @@ test("preserves Unicode, slashes and exact names; excludes HEAD and tags includi
   assert.deepEqual(parseRefs(advertisement(`${hash} HEAD`, `${hash} refs/tags/v1`)), []);
 });
 
-test("accepts only a valid empty-repository capability sentinel", () => {
+test("accepts a valid empty-repository capability sentinel", () => {
   const sentinel = `${packet(`${zero} capabilities^{}\0multi_ack object-format=sha1\n`)}0000`;
   for (const envelope of ["", preamble]) {
     for (const version of ["", packet("version 1\n")]) {
@@ -84,7 +84,6 @@ test("accepts only a valid empty-repository capability sentinel", () => {
     }
   }
   for (const records of [
-    [],
     [`${zero} capabilities^{}`],
     [`${hash} capabilities^{}\0multi_ack`],
     [`${zero} capabilities^{}\0multi_ack`, `${hash} refs/heads/main`],
@@ -92,6 +91,17 @@ test("accepts only a valid empty-repository capability sentinel", () => {
     [`${zero} refs/heads/main\0multi_ack`],
   ])
     rejectsMalformed(advertisement(...records));
+});
+
+test("accepts complete flush-only empty upload-pack v0/v1 advertisements", () => {
+  // Stock git upload-pack --advertise-refs emits this form for an empty repo.
+  for (const envelope of ["", preamble]) {
+    for (const version of ["", packet("version 1\n")]) {
+      assert.deepEqual(parseRefs(encoder.encode(`${envelope}${version}0000`)), []);
+      rejectsMalformed(encoder.encode(`${envelope}${version}`));
+      rejectsMalformed(encoder.encode(`${envelope}${version}0000trailing`));
+    }
+  }
 });
 
 test("rejects non-hex headers, all control packets, invalid sizes and truncated data", () => {
@@ -164,6 +174,9 @@ test("rejects illegal capability placement, NULs, whitespace and controls", () =
     [`${hash} refs/heads/main\0multi_ack\tthin-pack`],
     [`${hash} refs/heads/main\0agent=日本語`],
     [`${hash} refs/heads/main\0object-format=`],
+    [`${hash} refs/heads/main\0symref`],
+    [`${hash} refs/heads/main\0symref=HEAD:refs/heads/a..b`],
+    [`${hash} refs/heads/main\0symref=HEAD`],
     [`${hash} refs/heads/main\0multi_ack\n\n`],
     [`${hash}\0 refs/heads/main`],
   ])

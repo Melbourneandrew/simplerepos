@@ -88,7 +88,8 @@ function validateCapabilities(capabilities: string): void {
  * the Smart HTTP service preamble). No client negotiation is accepted here.
  * Returns only refs/heads, with their prefix removed and names unchanged.
  * API change: malformed/incomplete input now throws a typed error instead of
- * returning a partial/empty list. Only a valid capability sentinel means empty.
+ * returning a partial/empty list. Complete flush-only advertisements and valid
+ * capability sentinels represent empty repositories. Missing flushes still fail.
  */
 export function parseRefs(bytes: Uint8Array): GitBranchRef[] {
   if (bytes.byteLength > MAX_ADVERTISEMENT_BYTES) throw new OversizedAdvertisementError("bytes");
@@ -181,7 +182,6 @@ export function parseRefs(bytes: Uint8Array): GitBranchRef[] {
     refCount++;
     line = packet();
   }
-  if (refCount === 0) malformed("Missing refs or empty-repository sentinel");
   if (position !== bytes.length) malformed("Trailing data after advertisement flush");
   return branches;
 }
