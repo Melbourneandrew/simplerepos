@@ -76,6 +76,46 @@ test("preserves Unicode, slashes and exact names; excludes HEAD and tags includi
   assert.deepEqual(parseRefs(advertisement(`${hash} HEAD`, `${hash} refs/tags/v1`)), []);
 });
 
+for (const [label, separator] of [
+  ["U+2028", "\u2028"],
+  ["U+2029", "\u2029"],
+] as const) {
+  test(`preserves ${label} in branch names`, () => {
+    const name = `feat/before${separator}after`;
+    assert.deepEqual(parseRefs(advertisement(`${hash} refs/heads/${name}\n`)), [{ name, hash }]);
+  });
+
+  test(`accepts ${label} in symref targets`, () => {
+    const name = `feat/before${separator}after`;
+    assert.deepEqual(
+      parseRefs(
+        advertisement(
+          `${hash} HEAD\0symref=HEAD:refs/heads/${name} multi_ack\n`,
+          `${hash} refs/heads/${name}\n`,
+        ),
+      ),
+      [{ name, hash }],
+    );
+    // Isolate capability parsing from the branch-record regression.
+    assert.deepEqual(
+      parseRefs(advertisement(`${hash} HEAD\0symref=HEAD:refs/heads/${name}\n`)),
+      [],
+    );
+  });
+}
+
+test("still rejects ASCII controls in branches and symref targets", () => {
+  // NUL and spaces delimit capabilities; their framing is covered separately.
+  for (const codepoint of [...Array.from({ length: 31 }, (_, index) => index + 1), 127]) {
+    const name = `feat/before${String.fromCharCode(codepoint)}after`;
+    rejectsMalformed(advertisement(`${hash} refs/heads/${name}\n`), `branch ASCII ${codepoint}`);
+    rejectsMalformed(
+      advertisement(`${hash} HEAD\0symref=HEAD:refs/heads/${name}\n`),
+      `symref ASCII ${codepoint}`,
+    );
+  }
+});
+
 test("accepts a valid empty-repository capability sentinel", () => {
   const sentinel = `${packet(`${zero} capabilities^{}\0multi_ack object-format=sha1\n`)}0000`;
   for (const envelope of ["", preamble]) {

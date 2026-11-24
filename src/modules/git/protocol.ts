@@ -59,7 +59,8 @@ function validRefName(name: string): boolean {
 function validateCapabilities(capabilities: string): void {
   if (!capabilities) malformed("Empty capability list");
   for (const token of capabilities.split(" ")) {
-    const match = /^([A-Za-z0-9][A-Za-z0-9_-]*)(?:=(.+))?$/.exec(token);
+    // Unicode line/paragraph separators are legal in symref targets.
+    const match = /^([A-Za-z0-9][A-Za-z0-9_-]*)(?:=(.+))?$/s.exec(token);
     if (!match) malformed("Invalid capability token");
     const [, key, value] = match;
     if (key === "symref") {
@@ -150,7 +151,8 @@ export function parseRefs(bytes: Uint8Array): GitBranchRef[] {
       validateCapabilities(record.slice(nul + 1));
     }
     const ref = nul === -1 ? record : record.slice(0, nul);
-    const match = /^([0-9a-fA-F]+) (.+)$/.exec(ref);
+    // Capture all Unicode; validRefName below still rejects ASCII controls.
+    const match = /^([0-9a-fA-F]+) (.+)$/s.exec(ref);
     if (!match) malformed("Invalid ref record");
     const [, hash, name] = match;
     if (hash.length === 64) {
