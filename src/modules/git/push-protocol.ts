@@ -85,9 +85,12 @@ export function parsePushCommands(bytes: Uint8Array): PushCommands | undefined {
     const nul = value.indexOf("\0");
     if (nul >= 0) {
       if (updates.length > 0) return fail("malformed");
-      const caps = value.slice(nul + 1);
+      // Native send-pack prefixes its capability buffer with one SP after NUL.
+      // Accept that separator, not arbitrary whitespace or empty interior tokens.
+      const rawCaps = value.slice(nul + 1);
+      const caps = rawCaps.startsWith(" ") ? rawCaps.slice(1) : rawCaps;
       // Each capability is a printable ASCII token; ref names stay UTF-8.
-      capabilities = caps.split(" ");
+      capabilities = rawCaps === "" ? [] : caps.split(" ");
       if (capabilities.some((cap) => !cap || !/^[\x21-\x7e]+(?![\s\S])/.test(cap)))
         return fail("malformed");
       if (new Set(capabilities).size !== capabilities.length) return fail("malformed");

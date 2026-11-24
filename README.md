@@ -19,13 +19,13 @@ npm run dev
 
 Open [the repository preview](http://localhost:3000/andrew/simplerepos) or [the repository list](http://localhost:3000).
 
-The prototype is intentionally **sample data only**. Browsing, search, branch navigation, commit metadata, raw file views, username setup, and repository creation forms work. Preview repositories are stored in an HTTP-only cookie for one day. Branches share sample contents. Private badges are design examples, not an access control boundary. Cloudflare login and Git transport are not connected. Clone examples use `git.example.com` and do not work yet.
+The prototype is intentionally **sample data only**. Browsing, search, branch navigation, commit metadata, raw file views, username setup, and repository creation forms work. Preview repositories are stored in an HTTP-only cookie for one day. Branches share sample contents. Private badges are design examples, not an access control boundary. These preview views are not connected to the live identity/repository services. Clone examples use `git.example.com` and do not work yet.
 
 All routes are dynamically server-rendered. Application interaction uses server actions, native forms, links, and native details elements. The UI uses shadcn components, a GitHub-style system font stack, and a restrained dark layout inspired by macrogrants.com.
 
 ## Backend integration progress
 
-Primary-D1 persistence, browser identity and the repository backend have isolated tests. [Persistence boundaries](docs/persistence.md), [browser identity](docs/auth.md) and [repository storage/reads](docs/repositories.md) describe their contracts and recovery. Repository provisioning, permission-filtered directories and immutable content/raw/history reads are implemented; the preview views are not yet wired to them. First-push default reconciliation, Git transport, live Access/resources and hosted verification remain unfinished. Backend test success is not a ready Git host.
+Primary-D1 persistence, browser identity and the repository backend have isolated tests. [Persistence boundaries](docs/persistence.md), [browser identity](docs/auth.md) and [repository storage/reads](docs/repositories.md) describe their contracts and recovery. Repository provisioning, permission-filtered directories and immutable content/raw/history reads are implemented; the preview views are not yet wired to them. [Git HTTP policy](docs/git-policy.md), [streaming exchange](docs/git-exchange.md), and [durable first-push initialization](docs/git-initialization.md) are implemented and wired to Smart HTTP routes. Native Git clone/fetch/push is tested through the adapter with primary local D1 and disposable Git storage. Live UI wiring, Access/resources and hosted verification remain unfinished. Backend test success is not a ready Git host.
 
 ## Stack and layout
 
@@ -41,7 +41,7 @@ src/
   modules/
     auth/                    Access verification, onboarding/session flow and HTTP boundary
     database/                Drizzle schema, D1 client, Effect repository store
-    git/                     Smart HTTP route allowlist and ref packet parsing
+    git/                     Git credentials, HTTP policy/exchange and durable initialization
     layout/                  Shared page shell
     repositories/
       components/            Repository browser and listing
@@ -81,8 +81,8 @@ The Worker build is validated, but no production infrastructure is provisioned b
 1. Create a D1 database named `simplerepos`; replace the placeholder database ID in `wrangler.jsonc`.
 2. Create an Artifacts namespace named `simplerepos` in your Cloudflare account. Artifacts requires the Workers Paid plan.
 3. Apply Drizzle-generated migrations with `npx wrangler d1 migrations apply DB --remote`.
-4. Configure Cloudflare Access for the future `/auth/callback` route, with an allowed identity-provider policy. Set `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` for JWT validation. Do not put the entire hostname behind Access: that would block public repositories and ordinary Git clients.
-5. Implement the live adapters and session/token routes described in [the architecture](docs/architecture.md) before treating this as a live Git hosting service.
+4. Configure Cloudflare Access for `/auth/callback`, with the approved invitation-free verified-email OTP Allow policy. Set `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` for JWT validation. Do not put the entire hostname behind Access: that would block public repositories and ordinary Git clients.
+5. Finish the live UI integrations and hosted checks described in [the architecture](docs/architecture.md) before treating this as a live Git hosting service.
 6. Build and deploy with `npm run deploy` after the live integration is ready.
 
 ### Local configuration versus production

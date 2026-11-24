@@ -76,6 +76,14 @@ export function makeGitExchange(
     policyFailure: (error: E) => Response,
   ): Promise<Response> {
     const budget = options.budget?.() ?? new ArtifactBudget(60_000);
+    const scopedFetch: typeof fetch = async (target, init) => {
+      const result = await fetcher(target, init);
+      if (budget.controller.signal.aborted || budget.remaining <= 0) {
+        void result.body?.cancel().catch(() => {});
+        throw unavailable();
+      }
+      return result;
+    };
     let publish!: (response: Response) => void;
     let published = false;
     const response = new Promise<Response>((resolve) => {
@@ -165,7 +173,7 @@ export function makeGitExchange(
             // Only a new push with no established default needs initialization serialization.
             const refs =
               push && operation.repository.defaultBranch === null
-                ? yield* discoverRefs(repo, remote, budget, fetcher)
+                ? yield* discoverRefs(repo, remote, budget, scopedFetch)
                 : undefined;
             yield* withProviderToken(repo, budget, operation.scope, (providerAuthorization) =>
               Effect.gen(function* () {
@@ -209,7 +217,7 @@ export function makeGitExchange(
                 if (!operation.discovery)
                   headers.set("content-type", `application/x-${operation.service}-request`);
                 if (
-                  request.headers.get("content-encoding") === "gzip" &&
+                  request.headers.get("content-encoding")?.toLowerCase() === "gzip" &&
                   operation.service === "git-upload-pack" &&
                   !operation.discovery
                 )
@@ -227,7 +235,7 @@ export function makeGitExchange(
                   ...(body ? { duplex: "half" as const } : {}),
                 };
                 const upstream = yield* budget.call(() =>
-                  fetcher(`${remote}${operation.suffix}`, init),
+                  scopedFetch(`${remote}${operation.suffix}`, init),
                 );
                 if (
                   upstream.status !== 200 ||
@@ -264,7 +272,7 @@ export function makeGitExchange(
                     });
                     if (lease) yield* initialization.report(lease, bytes);
                   } else if (lease) {
-                    const observed = yield* discoverRefs(repo, remote, budget, fetcher);
+                    const observed = yield* discoverRefs(repo, remote, budget, scopedFetch);
                     yield* initialization.reconcile(operation.repository, observed);
                   }
                   publish(
@@ -345,6 +353,8 @@ export function makeGitExchange(
         budget.controller.abort();
         request.signal.removeEventListener("abort", disconnected);
         void input?.cancel().catch(() => {});
+        if (!input && request.body && !request.body.locked)
+          void request.body.cancel().catch(() => {});
         void upstreamReader?.cancel().catch(() => {});
       });
     hold(task);

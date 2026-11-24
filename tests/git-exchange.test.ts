@@ -340,3 +340,32 @@ test("policy failures and stalled authorization never contact Artifacts", async 
   await Promise.all(tasks);
   assert.deepEqual(calls, []);
 });
+
+test("late fetch responses are cancelled even if an adapter ignores abort", async () => {
+  let late!: (response: Response) => void;
+  let cancelled = false;
+  const f = fixture(
+    async () =>
+      new Promise<Response>((resolve) => {
+        late = resolve;
+      }),
+    80,
+  );
+  const response = await f.send(request());
+  assert.equal(response.status, 503);
+  await f.drain();
+  late(
+    new Response(
+      new ReadableStream(
+        {
+          cancel() {
+            cancelled = true;
+          },
+        },
+        { highWaterMark: 0 },
+      ),
+    ),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(cancelled, true);
+});
