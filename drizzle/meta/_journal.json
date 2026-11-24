@@ -22,6 +22,13 @@
       "when": 1795494357224,
       "tag": "0002_furry_mephistopheles",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1795494763401,
+      "tag": "0003_bumpy_sasquatch",
+      "breakpoints": true
     }
   ]
 }
