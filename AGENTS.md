@@ -18,3 +18,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Current Effect APIs use `Context.Service` and `Schema.TaggedError`; do not copy outdated `ServiceMap` / `TaggedErrorClass` examples from skills.
 - Preview data is not authentication. Do not imply that preview private badges, accounts, or remote URLs are real.
 - Check changes with `npm run lint`, `npm run check`, and relevant tests. Run `npm run build:worker` for framework or deployment changes.
+
+## Reproducible setup
+
+- Use the Node/npm versions declared in `.nvmrc`, `package.json` and README. Install with `npm ci`; never replace lockfile review with a floating dependency tag.
+- Keep one private ESM app, existing npm scripts, strict TypeScript and Biome conventions. Do not add tenant CI, monorepo infrastructure or install-time deployments.
+- `wrangler.jsonc` owns Worker bindings and compatibility; regenerate `worker-configuration.d.ts` with `npm run types` and commit legitimate binding changes. Never hand-edit generated types or commit secret-specific declarations.
+- Drizzle schema owns migrations. Commit generated SQL and `drizzle/meta` together; do not rewrite applied migrations. `npm run test:db` tests committed migrations against temporary local D1 and removes only its own state.
+- `npm run check` first generates Next route types. Next owns the ignored `next-env.d.ts`; do not hand-edit it.
+- Run the clean-install sequence in README, including local D1 checks and `build:worker`, for setup changes. Never use `--remote` for local tests. Missing production bindings/secrets are deployment gates, not a reason to add fake authentication.
