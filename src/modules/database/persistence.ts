@@ -232,6 +232,12 @@ export function makePersistence(binding: D1Database) {
         )
           return fail("not_found");
         if (
+          await db.get(
+            sql`SELECT 1 FROM released_repository_requests WHERE owner_id=${input.ownerId} AND request_key=${input.requestKey}`,
+          )
+        )
+          return fail("released");
+        if (
           await db
             .select({ id: repos.id })
             .from(repos)
@@ -241,12 +247,6 @@ export function makePersistence(binding: D1Database) {
             .get()
         )
           return fail("conflict");
-        if (
-          await db.get(
-            sql`SELECT 1 FROM released_repository_requests WHERE owner_id=${input.ownerId} AND request_key=${input.requestKey}`,
-          )
-        )
-          return fail("released");
         const counts = await repositoryCounts(input.ownerId);
         if (counts.owner >= 10) return fail("repository_owner");
         if (counts.installation >= 100) return fail("repository_installation");

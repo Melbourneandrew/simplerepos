@@ -493,3 +493,27 @@ test("competing names retain correctable proofs and repeated reservations retain
     await f.dispose();
   }
 });
+
+test("terminal replay stays terminal after a new request reuses the released name", async () => {
+  const f = await fixture();
+  try {
+    await f.owner("alice");
+    const original = f.repository("alice", 0);
+    await run(f.store.reserveRepository(original, now));
+    await run(f.store.markRepository("alice", original.id, original.artifactName, "failed"));
+    await run(f.store.releaseConfirmedAbsent("alice", original.id, original.artifactName));
+    const replacement = { ...f.repository("alice", 1), name: original.name };
+    await run(f.store.reserveRepository(replacement, now));
+    assert.equal(await outcome(f.store.reserveRepository(original, now)), "released");
+    assert.equal(
+      await f.count("SELECT used AS count FROM quota_windows WHERE kind='repository'"),
+      2,
+    );
+    assert.equal(
+      (await run(f.store.repositoryForOwner("alice", replacement.id)))?.artifactName,
+      replacement.artifactName,
+    );
+  } finally {
+    await f.dispose();
+  }
+});
