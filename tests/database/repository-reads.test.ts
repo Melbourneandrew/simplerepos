@@ -1,0 +1,290 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Effect } from "effect";
+import { makeRepositoryMetadata } from "../../src/modules/database/repository-metadata";
+import { historyCursor } from "../../src/modules/repositories/domain/cursors";
+import { ArtifactBudget } from "../../src/modules/repositories/server/artifacts";
+import { makeRepositoryReads, SnapshotError } from "../../src/modules/repositories/server/reads";
+import { localD1 } from "./local-d1";
+
+const run = Effect.runPromise;
+const reason = <A, E extends { reason: string }>(effect: Effect.Effect<A, E>) =>
+  run(effect.pipe(Effect.match({ onSuccess: () => "ok", onFailure: (e) => e.reason })));
+const a = "a".repeat(40),
+  b = "b".repeat(40),
+  tree = "c".repeat(40),
+  blob = "d".repeat(40);
+const configuration = { accountId: "a".repeat(32), namespace: "simplerepos" };
+const pkt = (line: string) =>
+  (new TextEncoder().encode(line).length + 4).toString(16).padStart(4, "0") + line;
+async function fixture() {
+  const f = await localD1();
+  await f.migrate();
+  await f.db
+    .prepare(
+      "INSERT INTO users(id,access_issuer,access_sub,username,email) VALUES('alice','https://issuer.invalid','alice','alice','alice@example.invalid')",
+    )
+    .run();
+  for (const [name, visibility, status] of [
+    ["public", "public", "ready"],
+    ["private", "private", "ready"],
+    ["pending", "public", "creating"],
+  ])
+    await f.db
+      .prepare(
+        "INSERT INTO repos(id,owner_id,name,artifact_name,request_key,visibility,status,default_branch) VALUES(?,'alice',?,?,?,?,?,'main')",
+      )
+      .bind(name, name, `opaque-${name}`, `request-${name}`, visibility, status)
+      .run();
+  const metadata = makeRepositoryMetadata(f.db),
+    calls: string[] = [];
+  const commit: ArtifactsCommitMetadata = {
+    hash: a,
+    treeHash: tree,
+    message: "Full message\n\nDetails",
+    parents: [],
+    author: { name: "Author", email: "author@example.invalid" },
+    committer: { name: "Committer", email: "committer@example.invalid" },
+    authoredAt: 1,
+    committedAt: 2,
+  };
+  let refs = [{ name: "main", hash: a }];
+  let milliseconds = 15000;
+  let limit = 64;
+  const repo = {
+    info: async () => {
+      throw new Error("get assigns info");
+    },
+    createToken: async (scope: string, ttl: number) => {
+      calls.push(`token:${scope}:${ttl}`);
+      const seconds = Math.floor(Date.now() / 1000) + 60;
+      return {
+        id: "read-token",
+        scope,
+        plaintext: `secret?expires=${seconds}`,
+        expiresAt: new Date(seconds * 1000).toISOString(),
+      };
+    },
+    revokeToken: async () => {
+      calls.push("revoke");
+      return true;
+    },
+    readCommit: async (hash: string) => {
+      calls.push(`commit:${hash}`);
+      return hash === a ? commit : hash === b ? { ...commit, hash: b } : null;
+    },
+    readTree: async (hash: string) => {
+      calls.push(`tree:${hash}`);
+      return [
+        { name: "README.md", type: "blob", mode: "100644", hash: blob },
+        { name: "literal%2f", type: "blob", mode: "100644", hash: blob },
+      ];
+    },
+    readBlob: async (hash: string) => {
+      calls.push(`blob:${hash}`);
+      return new Blob(["contents"]);
+    },
+    log: async () => [commit],
+    [Symbol.dispose]: () => {
+      calls.push("dispose");
+    },
+  } as unknown as ArtifactsRepo;
+  const artifacts = {
+    get: async (name: string) => {
+      calls.push(`get:${name}`);
+      return {
+        ...repo,
+        info: async () =>
+          ({
+            id: name,
+            name,
+            remote: `https://${configuration.accountId}.artifacts.cloudflare.net/git/simplerepos/${name}.git`,
+            readOnly: false,
+          }) as ArtifactsRepoInfo,
+      };
+    },
+  };
+  const fetcher: typeof fetch = async () => {
+    calls.push("refs");
+    const advertisement = refs.length
+      ? `${refs
+          .map((ref, i) =>
+            pkt(`${ref.hash} refs/heads/${ref.name}${i === 0 ? "\0multi_ack" : ""}\n`),
+          )
+          .join("")}0000`
+      : "0000";
+    return new Response(advertisement, {
+      headers: { "content-type": "application/x-git-upload-pack-advertisement" },
+    });
+  };
+  const service = makeRepositoryReads(metadata, artifacts, configuration, {
+    fetcher,
+    budget: () => new ArtifactBudget(milliseconds, limit),
+  });
+  return {
+    ...f,
+    metadata,
+    calls,
+    repo,
+    commit,
+    service,
+    refs: (value: typeof refs) => {
+      refs = value;
+    },
+    budget: (ms: number, max = 64) => {
+      milliseconds = ms;
+      limit = max;
+    },
+  };
+}
+test("every read boundary denies unknown/private/pending before any Artifacts operation", async () => {
+  const f = await fixture();
+  try {
+    for (const name of ["private", "unknown", "pending"]) {
+      const request = { owner: "alice", name };
+      const reads: Effect.Effect<unknown, { reason: string }>[] = [
+        f.service.browse(request),
+        f.service.branches(request),
+        f.service.raw(request, a, ["README.md"]),
+        f.service.commit(request, a),
+        f.service.history(request, a),
+      ];
+      for (const read of reads) assert.equal(await reason(read), "not_found");
+    }
+    assert.deepEqual(f.calls, []);
+    assert.equal(
+      (await run(f.service.commit({ owner: "alice", name: "private", viewerId: "alice" }, a)))
+        .result.hash,
+      a,
+    );
+    assert.equal(
+      await reason(f.service.commit({ owner: "alice", name: "private", viewerId: "bob" }, a)),
+      "not_found",
+    );
+  } finally {
+    await f.dispose();
+  }
+});
+test("branch selection resolves once; all content/raw/commit reads stay pinned and public output omits mapping", async () => {
+  const f = await fixture();
+  try {
+    const request = { owner: "alice", name: "public" };
+    const result = await run(f.service.browse(request));
+    assert.equal(result.kind, "content");
+    if (result.kind !== "content") throw new Error("expected content");
+    assert.equal(result.revision, a);
+    assert.equal(f.calls.filter((c) => c === "refs").length, 1);
+    assert.ok(f.calls.includes(`tree:${tree}`));
+    assert.equal("artifactName" in result.repository, false);
+    assert.equal("requestKey" in result.repository, false);
+    f.refs([{ name: "main", hash: b }]);
+    const raw = await run(f.service.raw(request, result.revision, ["literal%2f"]));
+    assert.equal(await raw.result.blob.text(), "contents");
+    assert.equal(raw.revision, a);
+    const detail = await run(f.service.commit(request, result.revision));
+    assert.equal(detail.result.hash, a);
+    assert.equal(detail.result.message, "Full message\n\nDetails");
+    assert.equal(f.calls.filter((c) => c === "refs").length, 1);
+  } finally {
+    await f.dispose();
+  }
+});
+test("deleted default never falls back; empty and uncertain initialization remain distinct", async () => {
+  const f = await fixture();
+  try {
+    const request = { owner: "alice", name: "public" };
+    f.refs([{ name: "other", hash: b }]);
+    assert.equal(await reason(f.service.browse(request)), "default_missing");
+    const explicit = await run(f.service.browse(request, { kind: "branch", name: "other" }));
+    assert.equal(explicit.kind, "content");
+    await f.db.prepare("UPDATE repos SET default_branch=NULL WHERE id='public'").run();
+    assert.equal(await reason(f.service.browse(request)), "initializing");
+    f.refs([]);
+    assert.equal((await run(f.service.browse(request))).kind, "empty");
+    await f.db
+      .prepare(
+        "INSERT INTO repository_initializations(repo_id,operation_id,candidates,status,started_at) VALUES('public','operation','[]','uncertain',0)",
+      )
+      .run();
+    const before = f.calls.length;
+    assert.equal(await reason(f.service.browse(request)), "initializing");
+    assert.equal(await reason(f.service.raw(request, a, ["README.md"])), "initializing");
+    assert.equal(f.calls.length, before);
+  } finally {
+    await f.dispose();
+  }
+});
+test("missing paths and failed reads retain the selected immutable revision", async () => {
+  const f = await fixture();
+  try {
+    const request = { owner: "alice", name: "public" };
+    const error = await run(
+      f.service.browse(request, { kind: "branch", name: "main" }, ["missing"]).pipe(Effect.flip),
+    );
+    assert.ok(error instanceof SnapshotError);
+    assert.equal(error.reason, "missing_path");
+    assert.equal(error.revision, a);
+    f.repo.readBlob = async () => {
+      throw { code: "MEMORY_LIMIT" };
+    };
+    assert.equal(await reason(f.service.raw(request, a, ["README.md"])), "oversized");
+    assert.equal(await reason(f.service.commit(request, "e".repeat(40))), "missing_commit");
+  } finally {
+    await f.dispose();
+  }
+});
+test("history cursors are reauthorized and cannot switch repository or commit", async () => {
+  const f = await fixture();
+  try {
+    const request = { owner: "alice", name: "public" };
+    assert.equal((await run(f.service.history(request, a))).result.commits.length, 1);
+    assert.equal(
+      await reason(f.service.history(request, a, historyCursor("private", a, 50))),
+      "request",
+    );
+    assert.equal(
+      await reason(f.service.history(request, a, historyCursor("public", b, 50))),
+      "request",
+    );
+    assert.equal(
+      await reason(
+        f.service.history({ owner: "alice", name: "private" }, a, historyCursor("private", a, 50)),
+      ),
+      "not_found",
+    );
+  } finally {
+    await f.dispose();
+  }
+});
+test("optional README timeout preserves its available listing within the shared deadline", async () => {
+  const f = await fixture();
+  try {
+    f.budget(200);
+    f.repo.readBlob = () => new Promise(() => {});
+    const result = await run(f.service.browse({ owner: "alice", name: "public" }));
+    assert.equal(result.kind, "content");
+    if (result.kind !== "content" || result.content.kind !== "directory")
+      throw new Error("expected directory");
+    assert.equal(result.content.entries.length, 2);
+    assert.equal(result.content.readme.kind, "failed");
+    if (result.content.readme.kind === "failed")
+      assert.equal(result.content.readme.error.reason, "timeout");
+    assert.equal(f.calls.at(-1), "dispose");
+  } finally {
+    await f.dispose();
+  }
+});
+test("shared call budget and stalled primary metadata cannot become successful content", async () => {
+  const f = await fixture();
+  try {
+    f.budget(1000, 2);
+    assert.equal(await reason(f.service.browse({ owner: "alice", name: "public" })), "budget");
+    f.budget(30);
+    f.metadata.findAuthorized = () => Effect.never;
+    const before = f.calls.length;
+    assert.equal(await reason(f.service.commit({ owner: "alice", name: "public" }, a)), "timeout");
+    assert.equal(f.calls.length, before);
+  } finally {
+    await f.dispose();
+  }
+});

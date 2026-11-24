@@ -173,3 +173,34 @@ test("anonymous, invalid and quota-denied creation never reaches Artifacts", asy
     await f.dispose();
   }
 });
+
+test("failed D1 ready acknowledgement stays invisible and resumes without new storage", async () => {
+  const f = await fixture();
+  try {
+    await f.db
+      .prepare(
+        "CREATE TRIGGER block_ready BEFORE UPDATE OF status ON repos WHEN NEW.status='ready' BEGIN SELECT RAISE(ABORT,'injected failure'); END",
+      )
+      .run();
+    await assert.rejects(
+      run(f.service.create("alice", { name: "example", visibility: "public", requestKey: key })),
+    );
+    assert.equal(f.stored.size, 1);
+    assert.equal(
+      (await run(f.metadata.directory({ kind: "public" }, undefined, ""))).repositories.length,
+      0,
+    );
+    await f.db.prepare("DROP TRIGGER block_ready").run();
+    assert.equal(
+      (
+        await run(
+          f.service.create("alice", { name: "example", visibility: "public", requestKey: key }),
+        )
+      ).kind,
+      "ready",
+    );
+    assert.equal(f.stored.size, 1);
+  } finally {
+    await f.dispose();
+  }
+});

@@ -58,8 +58,14 @@ export class ArtifactBudget {
   get remaining() {
     return Math.max(0, this.deadline - performance.now());
   }
+  // End provider waits slightly before the scope deadline so a typed optional
+  // README failure can be returned with its already-read listing, without a race
+  // against scope interruption. This margin never extends the 15-second limit.
+  get operationRemaining() {
+    return Math.max(0, this.remaining - Math.min(10, this.milliseconds / 10));
+  }
   async wait<A>(operation: () => Promise<A>): Promise<A> {
-    if (this.remaining <= 0) return fail("timeout");
+    if (this.operationRemaining <= 0) return fail("timeout");
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       return await Promise.race([
@@ -68,7 +74,7 @@ export class ArtifactBudget {
           timer = setTimeout(() => {
             this.controller.abort();
             reject(new ArtifactError({ reason: "timeout" }));
-          }, this.remaining);
+          }, this.operationRemaining);
         }),
       ]);
     } finally {
@@ -86,7 +92,7 @@ export class ArtifactBudget {
   // requested 60-second TTL bounds a cleanup failure; bootstrap cleanup is not optional.
   cleanup = (operation: () => Promise<unknown>) =>
     Effect.suspend(() =>
-      this.remaining > 0 && this.calls < this.maxCalls
+      this.operationRemaining > 0 && this.calls < this.maxCalls
         ? this.call(operation).pipe(Effect.ignore)
         : Effect.void,
     );
@@ -179,7 +185,7 @@ const ScopedToken = Schema.Struct({
   id: Id,
   plaintext: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096)),
   scope: Schema.Literals(["read", "write"]),
-  expiresAt: Schema.String,
+  expiresAt: Schema.String.check(Schema.isMaxLength(128)),
 });
 export function providerAuthorization(
   token: unknown,
