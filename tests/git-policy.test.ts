@@ -138,8 +138,8 @@ test("complete denial matrix is identical for discovery and pack requests", asyn
             repository,
             ...operation,
             suffix: operation.discovery
-              ? `info/refs?service=${operation.service}`
-              : operation.service,
+              ? `/info/refs?service=${operation.service}`
+              : `/${operation.service}`,
           });
           assert.equal(result.repository, repository, "preserve the full primary row");
         } else {
@@ -337,6 +337,8 @@ test("strict content types and encoding rules precede authentication and reposit
       "gzip, identity",
       "identity, identity",
       "x-gzip",
+      "GZIP",
+      "GZip",
       "gzip",
     ]) {
       if (!operation.discovery && operation.scope === "read" && encoding === "gzip") continue;
@@ -357,7 +359,7 @@ test("strict content types and encoding rules precede authentication and reposit
 
 test("gzip upload-pack stays opaque, unused and byte-identical", async () => {
   const bytes = new Uint8Array([31, 139, 8, 0, 255, 128, 1, 0]);
-  for (const encoding of ["gzip", "GZIP"]) {
+  for (const encoding of ["gzip"]) {
     const input = request("git-upload-pack", {
       method: "POST",
       headers: {
@@ -729,6 +731,135 @@ test("canonical allowed names retain exact spelling, and preserved raw path alia
   ]) {
     const input = request();
     Object.defineProperty(input, "url", { value: alias });
+    const { calls, policy } = harness(owner);
+    assert.equal((await failure(policy.authorize(input))).status, 400);
+    assert.deepEqual(calls, []);
+  }
+});
+
+test("Git-Protocol is bounded printable ASCII and stays unchanged for parent forwarding", async () => {
+  for (const operation of operations) {
+    for (const value of [
+      undefined,
+      "",
+      "version=1",
+      "version=2:agent=git/2.47.0",
+      " !~",
+      "a".repeat(1024),
+    ]) {
+      const input = operationRequest(operation);
+      if (value !== undefined) input.headers.set("git-protocol", value);
+      const original = input.headers.get("git-protocol");
+      const { calls, policy } = harness(owner);
+      await run(policy.authorize(input));
+      assert.equal(input.headers.get("git-protocol"), original);
+      assert.equal(calls.length, 2);
+    }
+    for (const value of [
+      "a".repeat(1025),
+      "version=2\t:agent=git",
+      "version=2\x7f",
+      "version=2\u0080",
+      "version=2\0",
+      "version=2\x01",
+      "version=2\x1f",
+      "version=2\n",
+      "version=2\r",
+      "version=2\u2028",
+      "version=2😀",
+    ]) {
+      const input = operationRequest(operation);
+      // Native Headers prohibits some wire controls/non-byte Unicode itself;
+      // simulate preserved inbound values so policy's own guard is exercised.
+      const get = input.headers.get.bind(input.headers);
+      Object.defineProperty(input.headers, "get", {
+        value: (name: string) => (name.toLowerCase() === "git-protocol" ? value : get(name)),
+      });
+      const { calls, policy } = harness(owner);
+      assert.equal((await failure(policy.authorize(input))).status, 400, JSON.stringify(value));
+      assert.deepEqual(calls, []);
+    }
+  }
+  const input = request(undefined, { headers: { "git-protocol": "version=2\t:agent=git" } });
+  const { calls, policy } = harness(owner);
+  assert.equal((await failure(policy.authorize(input))).status, 400);
+  assert.deepEqual(calls, []);
+});
+
+test("a supplied Host must match the canonical URL authority before any lookup", async () => {
+  for (const operation of operations) {
+    for (const host of [undefined, "repos.example.invalid", "REPOS.EXAMPLE.INVALID"]) {
+      const input = operationRequest(operation);
+      if (host !== undefined) input.headers.set("host", host);
+      await run(harness(owner).policy.authorize(input));
+    }
+    for (const host of [
+      "",
+      "evil.example.invalid",
+      "repos.example.invalid.evil",
+      "repos.example.invalid:8443",
+      "repos.example.invalid:443",
+      "repos.example.invalid.",
+      "user@repos.example.invalid",
+      "https://repos.example.invalid",
+      "repos.example.invalid/path",
+      "repos.example.invalid?query",
+      "repos.example.invalid#fragment",
+      "repos.example.invalid, repos.example.invalid",
+      "repos.example.invalid\t:443",
+    ]) {
+      const input = operationRequest(operation);
+      input.headers.set("host", host);
+      const { calls, policy } = harness(owner);
+      assert.equal((await failure(policy.authorize(input))).status, 400, host);
+      assert.deepEqual(calls, []);
+    }
+  }
+  const configured = "https://repos.example.invalid:8443";
+  const input = request(
+    undefined,
+    { headers: { host: "REPOS.EXAMPLE.INVALID:8443" } },
+    `${configured}${base}`,
+  );
+  const { calls, policy } = harness(owner, row, configured);
+  await run(policy.authorize(input));
+  assert.equal(calls.length, 2);
+  input.headers.set("host", "repos.example.invalid");
+  calls.length = 0;
+  assert.equal((await failure(policy.authorize(input))).status, 400);
+  assert.deepEqual(calls, []);
+});
+
+test("discovery and pack query fragments never reach authentication or metadata", async () => {
+  for (const operation of operations) {
+    const route = operation.discovery
+      ? `info/refs?service=${operation.service}`
+      : operation.service;
+    for (const fragment of [
+      "#",
+      "#fragment",
+      "#?service=git-upload-pack",
+      "#service=git-receive-pack",
+    ]) {
+      const input = new Request(`${origin}${base}${route}${fragment}`, {
+        method: operation.discovery ? "GET" : "POST",
+        headers: operation.discovery
+          ? {}
+          : { "content-type": `application/x-${operation.service}-request` },
+      });
+      const { calls, policy } = harness(owner);
+      assert.equal((await failure(policy.authorize(input))).status, 400);
+      assert.deepEqual(calls, []);
+    }
+    const encodedQueryFragment = operation.discovery
+      ? `info/refs?service=${operation.service}%23fragment`
+      : `${operation.service}?%23fragment`;
+    const input = new Request(`${origin}${base}${encodedQueryFragment}`, {
+      method: operation.discovery ? "GET" : "POST",
+      headers: operation.discovery
+        ? {}
+        : { "content-type": `application/x-${operation.service}-request` },
+    });
     const { calls, policy } = harness(owner);
     assert.equal((await failure(policy.authorize(input))).status, 400);
     assert.deepEqual(calls, []);
