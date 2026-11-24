@@ -4,7 +4,7 @@ A deliberately small Git hosting service: repositories, code, branches, commits,
 
 ## Reproducible development setup
 
-Validated on **Node 24.22.2 and npm 11.19.1**. Use `nvm install && nvm use` where nvm is available, or install the declared runtime with your preferred manager. `package.json` permits compatible Node 24/npm 11 updates at or above those tested versions; `.npmrc` enforces the engine ranges. `packageManager` records the exact npm baseline, not an automatic installer.
+Validated on **Node 24.22.2 and npm 11.19.1**. Use `nvm install && nvm use` where nvm is available, or install the declared runtime with your preferred manager. `package.json` permits compatible Node 24/npm 11 updates at or above those tested versions; `.npmrc` enforces the engine ranges. `packageManager` records the exact npm baseline, not an automatic installer. These versions govern development/build tooling; production executes in Workers/workerd under the declared compatibility date, not in a Node server.
 
 Use `npm ci`, not `npm install`, for a checkout. The lockfile fixes resolved dependencies. Former floating tags now use patch-compatible ranges for JOSE, tsx, TypeScript and Wrangler based on the successful lockfile; Node typings deliberately track Node 24 instead of the previous Node 26 typings. Existing compatible ranges are retained. Upgrade dependencies intentionally, review manifest and lockfile together, and rerun the checks below.
 
@@ -62,7 +62,7 @@ npm run build:worker
 
 `npm run check` runs `next typegen` first so a clean checkout does not depend on a previous Next build. Next manages the ignored `next-env.d.ts` and `.next` route types. Strict type checking and bundler resolution remain enabled; do not bypass build errors.
 
-`npm run types` regenerates the committed `worker-configuration.d.ts` from `wrangler.jsonc` and the locked Wrangler/workerd version. Commit binding/type changes together, never edit the generated file manually, and review its diff for environment-specific declarations. `npx wrangler types --check` checks for drift. Keep the `2026-11-21` compatibility date and `nodejs_compat` until deliberately reviewed. The existing OpenNext config and assets binding remain unchanged.
+`npm run types` regenerates the committed `worker-configuration.d.ts` from `wrangler.jsonc` and the locked Wrangler/workerd version. Commit binding/type changes together, never edit the generated file manually, and review its diff for environment-specific declarations. `npm run types -- --check` checks for drift. The types script disables inference from the generated main module, so its output is identical before and after a Worker build; this app does not use Worker entrypoint RPC inference. Keep the `2026-11-21` compatibility date and `nodejs_compat` until deliberately reviewed. The existing OpenNext config and assets binding remain unchanged.
 
 `npm run db:local` applies committed migrations to local `.wrangler` state only. `npm run test:db` applies them twice to a temporary local D1 database, proves data preservation and default/unique/check/foreign-key constraints, then removes only that temporary state. It never selects remote D1 and needs no Cloudflare API credentials. These are baseline schema tests, not proof that the live identity or Git layers exist.
 
