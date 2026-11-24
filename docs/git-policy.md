@@ -22,10 +22,12 @@ Success contains exactly:
   never serialize it in a Git response or expose storage mapping/request identity.
 - `service`: `git-upload-pack` or `git-receive-pack`.
 - `discovery`: boolean.
-- `suffix`: relative `info/refs?service=git-upload-pack`,
-  `info/refs?service=git-receive-pack`, `git-upload-pack` or `git-receive-pack`.
-  It **includes** the discovery query and has **no leading slash**. Append only
-  after the transport's separate upstream origin/mapping validation.
+- `suffix`: `/info/refs?service=git-upload-pack`,
+  `/info/refs?service=git-receive-pack`, `/git-upload-pack` or `/git-receive-pack`.
+  It **includes** the discovery query and **starts with a slash**, matching the
+  parent exchange contract. Concatenate with the validated upstream repository
+  base; do not resolve it as an origin-root URL. Transport derives MIME from
+  `service`; no MIME field or dependency on a transport module is introduced.
 - `scope`: `read` for upload-pack; `write` for receive-pack, including discovery.
 
 `GitPolicyError` carries only `{ status: number }` plus its `_tag`.
@@ -40,7 +42,13 @@ request headers, metadata, errors, cookies, redirects or SSO information.
 - Configuration is a serialized HTTPS origin, optionally with one trailing `/`.
   No credentials, path, query, fragment or noncanonical spelling. An explicitly
   configured nondefault port is allowed; other request ports/origins are not.
-  Invalid configuration produces 503 without any lookup.
+  Invalid configuration produces 503 without any lookup. If Host is present,
+  it must match the request URL's canonical host/port (DNS case-insensitive);
+  conflicting, empty, duplicate or noncanonical authority values return 400.
+- Git-Protocol, if present, is limited to 1,024 printable ASCII characters
+  (space through `~`, no controls, tabs, DEL or non-ASCII). Invalid negotiation
+  headers return 400 before credentials/metadata; valid values remain unchanged
+  on the original Request for the parent to forward.
 - Paths are canonical lower-case account/repository names under
   `/{owner}/{name}.git/`. Account names follow the existing 3–39-character ASCII
   username contract. Repository names follow the existing 1–100-character
@@ -59,8 +67,10 @@ request headers, metadata, errors, cookies, redirects or SSO information.
   (case-insensitive, no parameters). Discovery has no Content-Type.
   Unsupported representations are 415 before authentication/metadata.
 - Missing/identity Content-Encoding is accepted. **Upload-pack POST also accepts
-  gzip**: the body remains opaque, unlocked, unconsumed and unchanged.
-  Receive-pack accepts identity only. Multiple codings and other codings fail.
+  lowercase canonical `gzip`**: the body remains opaque, unlocked, unconsumed
+  and unchanged. Uppercase/mixed-case GZIP is rejected with 415 so accepted
+  encoding exactly matches the parent's forwarding rule. Receive-pack accepts
+  identity only. Multiple codings and other codings fail.
 - Content-Length, if supplied, must be unsigned decimal. Discovery length must
   be zero. Known receive-pack length over 10 MiB returns 413 before lookups.
   Unknown lengths and exactly 10 MiB pass this gate. This does not count bytes.
@@ -97,8 +107,9 @@ success responses. No receive-pack retry/rollback claims are introduced here.
 
 `tests/git-policy.test.ts` covers the complete authentication/visibility/readiness
 matrix across all four operations, identical denial bodies/headers, validation
-ordering, origin/path/query/method/type/encoding/length rejection, opaque gzip,
-real credential-parser composition, expiry/revocation freshness, repeated
+ordering, Host/Git-Protocol/origin/path/query/method/type/encoding/length
+rejection, opaque gzip, real credential-parser composition, expiry/revocation
+freshness, repeated
 primary row lookups, D1 failures and sanitized responses. Run:
 
 ```sh

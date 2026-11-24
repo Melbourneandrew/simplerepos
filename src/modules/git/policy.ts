@@ -10,7 +10,7 @@ export type GitAuthorization = {
   repository: RepositoryMetadata;
   service: "git-upload-pack" | "git-receive-pack";
   discovery: boolean;
-  /** Relative allowlisted provider suffix, including the discovery query. */
+  /** Allowlisted provider suffix with a leading slash and the discovery query. */
   suffix: string;
   scope: "read" | "write";
 };
@@ -50,6 +50,13 @@ const validate = Effect.fnUntraced(function* (
     url.pathname.includes("%")
   )
     return yield* denied(400);
+  const host = request.headers.get("host");
+  if (host !== null && host.toLowerCase() !== url.host.toLowerCase()) return yield* denied(400);
+  const protocol = request.headers.get("git-protocol");
+  // Printable ASCII only, bounded before any credential/metadata/provider work.
+  // Do not reinterpret negotiation: the parent may forward this value unchanged.
+  if (protocol !== null && !/^[\u0020-\u007e]{0,1024}(?![\s\S])/.test(protocol))
+    return yield* denied(400);
   const path =
     /^\/([a-z0-9][a-z0-9-]{1,37}[a-z0-9])\/([a-z0-9._-]{1,100})\.git\/(info\/refs|git-upload-pack|git-receive-pack)(?![\s\S])/.exec(
       url.pathname,
@@ -78,10 +85,10 @@ const validate = Effect.fnUntraced(function* (
       : contentType?.toLowerCase() !== `application/x-${service}-request`
   )
     return yield* denied(415);
-  const encoding = request.headers.get("content-encoding")?.toLowerCase();
+  const encoding = request.headers.get("content-encoding");
   if (
-    encoding !== undefined &&
-    encoding !== "identity" &&
+    encoding !== null &&
+    encoding.toLowerCase() !== "identity" &&
     !(encoding === "gzip" && !discovery && scope === "read")
   )
     return yield* denied(415);
@@ -104,7 +111,7 @@ const validate = Effect.fnUntraced(function* (
     name,
     service,
     discovery,
-    suffix: discovery ? `info/refs?service=${service}` : service,
+    suffix: discovery ? `/info/refs?service=${service}` : `/${service}`,
     scope,
   };
 });
