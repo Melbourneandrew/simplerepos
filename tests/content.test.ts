@@ -6,6 +6,7 @@ import {
   type ContentRepo,
   type HistoryRepo,
   type ReadCall,
+  readCommitDetails,
   readContent,
   readHistory,
   readRaw,
@@ -564,9 +565,15 @@ test("first-parent history pins commit, preserves provider order/all parents and
     ["log", { ref: pinned, limit: 51, offset: 0 }],
   ]);
   assert.equal(wrapped, 2);
-  const later = chain(55).slice(50);
+  const fullHistory = chain(55);
+  const later = fullHistory.slice(50);
   const next = await Effect.runPromise(
-    readHistory(fake({ log: async () => later }).repo, call, pinned, 50),
+    readHistory(
+      fake({ readCommit: async () => fullHistory[0], log: async () => later }).repo,
+      call,
+      pinned,
+      50,
+    ),
   );
   assert.deepEqual(next, { commits: later, hasMore: false });
   assert.deepEqual(
@@ -575,7 +582,14 @@ test("first-parent history pins commit, preserves provider order/all parents and
   );
   const fifty = chain(50);
   assert.deepEqual(
-    await Effect.runPromise(readHistory(fake({ log: async () => fifty }).repo, call, pinned, 0)),
+    await Effect.runPromise(
+      readHistory(
+        fake({ readCommit: async () => fifty[0], log: async () => fifty }).repo,
+        call,
+        pinned,
+        0,
+      ),
+    ),
     { commits: fifty, hasMore: false },
   );
 });
@@ -619,7 +633,18 @@ test("history rejects broken order, root truncation, invalid parents, cycles and
     [...history.slice(0, 50), { ...history[50], parents: ["invalid"] }],
     [...history.slice(0, 50), { ...history[50], hash: sha(900) }],
   ])
-    await fails(readHistory(fake({ log: async () => items }).repo, call, pinned, 0), "unsupported");
+    await fails(
+      readHistory(
+        fake({
+          readCommit: async () => (items[0]?.hash === pinned ? items[0] : commit()),
+          log: async () => items,
+        }).repo,
+        call,
+        pinned,
+        0,
+      ),
+      "unsupported",
+    );
   await fails(readHistory(fake({ log: async () => chain(52) }).repo, call, pinned, 0), "oversized");
   await fails(
     readHistory(
@@ -640,4 +665,162 @@ test("history rejects broken order, root truncation, invalid parents, cycles and
     ),
     "oversized",
   );
+});
+
+test("history rejects lookahead closing edges and self-parent even with 51 unique commits", async () => {
+  for (const offset of [0, 50]) {
+    const fullHistory = chain(51 + offset);
+    const page = fullHistory.slice(offset);
+    for (const closingHash of [page[0].hash, page[24].hash, page[50].hash]) {
+      const history = [...page.slice(0, 50), { ...page[50], parents: [closingHash] }];
+      const { repo, calls } = fake({
+        readCommit: async () => fullHistory[0],
+        log: async () => history,
+      });
+      await fails(readHistory(repo, call, pinned, offset), "unsupported");
+      assert.equal(calls.length, 2);
+    }
+  }
+  // An unseen continuation is valid; a lookahead need not itself be a root.
+  const history = chain(51);
+  history[50] = { ...history[50], parents: [sha(52), sha(2000)] };
+  assert.deepEqual(
+    await Effect.runPromise(
+      readHistory(
+        fake({ readCommit: async () => history[0], log: async () => history }).repo,
+        call,
+        pinned,
+        0,
+      ),
+    ),
+    { commits: history.slice(0, 50), hasMore: true },
+  );
+});
+
+test("history rejects a falsely reported pinned root even though its hash matches", async () => {
+  const pinnedCommit = commit(pinned, [sha(2)]);
+  const { repo, calls } = fake({
+    readCommit: async () => pinnedCommit,
+    log: async () => [commit()],
+  });
+  await fails(readHistory(repo, call, pinned, 0), "unsupported");
+  assert.equal(calls.length, 2);
+});
+
+test("history requires every pinned metadata field and ordered parent to agree", async () => {
+  const history = chain(2);
+  const original = { ...history[0], parents: [...history[0].parents, sha(1001)] };
+  history[0] = original;
+  for (const changed of [
+    { ...original, treeHash: sha(99) },
+    { ...original, message: "different full message" },
+    { ...original, author: { ...original.author, name: "other author" } },
+    { ...original, author: { ...original.author, email: "other@example.com" } },
+    { ...original, committer: { ...original.committer, name: "other committer" } },
+    { ...original, committer: { ...original.committer, email: "other@example.com" } },
+    { ...original, authoredAt: original.authoredAt + 1 },
+    { ...original, committedAt: original.committedAt + 1 },
+    { ...original, parents: [original.parents[0]] },
+    { ...original, parents: [original.parents[0], sha(999)] },
+    { ...original, parents: [...original.parents, sha(999)] },
+    { ...original, parents: [...original.parents].reverse() },
+    { ...original, parents: [original.parents[0], original.parents[2], original.parents[1]] },
+  ]) {
+    const { repo, calls } = fake({
+      readCommit: async () => original,
+      log: async () => [changed, history[1]],
+    });
+    await fails(readHistory(repo, call, pinned, 0), "unsupported");
+    assert.equal(calls.length, 2);
+  }
+  // Equality is semantic, not provider object identity or property insertion order.
+  const equivalent = {
+    ...original,
+    author: { email: original.author.email, name: original.author.name },
+    committer: { ...original.committer },
+    parents: [...original.parents],
+  };
+  assert.deepEqual(
+    await Effect.runPromise(
+      readHistory(
+        fake({ readCommit: async () => original, log: async () => [equivalent, history[1]] }).repo,
+        call,
+        pinned,
+        0,
+      ),
+    ),
+    { commits: history, hasMore: false },
+  );
+});
+
+test("commit details exports full metadata/all parents with exactly one wrapped provider call", async () => {
+  const expected = {
+    ...commit(pinned, [sha(10), sha(11), sha(12)]),
+    message: "Full subject\n\nFull body\nsecond paragraph\n",
+    authoredAt: -42,
+    committedAt: 123,
+  };
+  const { repo, calls } = fake({ readCommit: async () => expected });
+  let wrapped = 0;
+  const instrumented: ReadCall = (operation) => {
+    wrapped++;
+    return call(operation);
+  };
+  // A readCommit-only capability suffices; trees, blobs and logs are not required.
+  const detailsRepo: Pick<ArtifactsRepo, "readCommit"> = { readCommit: repo.readCommit };
+  assert.deepEqual(
+    await Effect.runPromise(readCommitDetails(detailsRepo, instrumented, pinned)),
+    expected,
+  );
+  assert.deepEqual(calls, [["commit", pinned]]);
+  assert.equal(wrapped, 1);
+});
+
+test("commit details retains missing/errors and enforces identity/schema/metadata limits", async () => {
+  await fails(
+    readCommitDetails(fake({ readCommit: async () => null }).repo, call, pinned),
+    "missing_commit",
+  );
+  await fails(
+    readCommitDetails(
+      fake({
+        readCommit: async () => {
+          throw new Error("provider");
+        },
+      }).repo,
+      call,
+      pinned,
+    ),
+    "unavailable",
+  );
+  for (const reason of ["timeout", "budget", "oversized"] as const) {
+    const { repo, calls } = fake();
+    const stopped: ReadCall = () => Effect.fail(new ContentError({ reason }));
+    await fails(readCommitDetails(repo, stopped, pinned), reason);
+    assert.deepEqual(calls, []);
+  }
+  for (const value of [
+    commit(sha(99)),
+    { ...commit(), parents: ["invalid"] },
+    { ...commit(), author: { name: "A" } },
+  ])
+    await fails(
+      readCommitDetails(
+        fake({ readCommit: async () => malformedCommit(value) }).repo,
+        call,
+        pinned,
+      ),
+      "unsupported",
+    );
+  await fails(
+    readCommitDetails(
+      fake({ readCommit: async () => ({ ...commit(), message: "a".repeat(256 * 1024 + 1) }) }).repo,
+      call,
+      pinned,
+    ),
+    "oversized",
+  );
+  const { repo, calls } = fake();
+  await fails(readCommitDetails(repo, call, "main"), "unsupported");
+  assert.deepEqual(calls, []);
 });

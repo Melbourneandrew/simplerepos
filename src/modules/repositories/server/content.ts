@@ -144,11 +144,12 @@ const validateCommit = Effect.fnUntraced(function* (input: ArtifactsCommitMetada
   return { ...commit, parents: [...commit.parents] };
 });
 
-const readCommit = Effect.fnUntraced(function* (
+/** Read validated immutable commit metadata without fetching trees or README content. */
+export const readCommitDetails = Effect.fnUntraced(function* (
   repo: Pick<ArtifactsRepo, "readCommit">,
   call: ReadCall,
   hash: string,
-) {
+): Effect.fn.Return<ArtifactsCommitMetadata, ContentError> {
   yield* decodeHash(hash).pipe(Effect.mapError(unsupported));
   const input = yield* call(() => repo.readCommit(hash));
   if (input === null) return yield* new ContentError({ reason: "missing_commit" });
@@ -192,7 +193,7 @@ const locate = Effect.fnUntraced(function* (
   let bytes = Math.max(0, segments.length - 1);
   for (const segment of segments) bytes += new TextEncoder().encode(segment).length;
   if (bytes > 2048) return yield* oversized("path_bytes", 2048);
-  const commit = yield* readCommit(repo, call, hash);
+  const commit = yield* readCommitDetails(repo, call, hash);
   let entry: ArtifactsTreeEntry = { name: "", hash: commit.treeHash, type: "tree", mode: "40000" };
   for (const segment of segments) {
     if (entry.type !== "tree") return yield* unsupported();
@@ -309,6 +310,22 @@ export const readRaw = Effect.fnUntraced(function* (
   return { blob: yield* readBlob(repo, call, entry.hash, RAW_LIMIT), name: entry.name };
 });
 
+function sameCommit(a: ArtifactsCommitMetadata, b: ArtifactsCommitMetadata): boolean {
+  return (
+    a.hash === b.hash &&
+    a.treeHash === b.treeHash &&
+    a.message === b.message &&
+    a.author.name === b.author.name &&
+    a.author.email === b.author.email &&
+    a.committer.name === b.committer.name &&
+    a.committer.email === b.committer.email &&
+    a.authoredAt === b.authoredAt &&
+    a.committedAt === b.committedAt &&
+    a.parents.length === b.parents.length &&
+    a.parents.every((parent, index) => parent === b.parents[index])
+  );
+}
+
 export const readHistory = Effect.fnUntraced(function* (
   repo: HistoryRepo,
   call: ReadCall,
@@ -318,7 +335,7 @@ export const readHistory = Effect.fnUntraced(function* (
   yield* Schema.decodeUnknownEffect(SafeInteger.check(Schema.isGreaterThanOrEqualTo(0)))(
     offset,
   ).pipe(Effect.mapError(unsupported));
-  const pinned = yield* readCommit(repo, call, commitHash);
+  const pinned = yield* readCommitDetails(repo, call, commitHash);
   const input = yield* call(() => repo.log({ ref: pinned.hash, offset, limit: 51 }));
   if (!Array.isArray(input)) return yield* unsupported();
   if (input.length > 51) return yield* oversized("history_entries", 51);
@@ -326,10 +343,13 @@ export const readHistory = Effect.fnUntraced(function* (
   const hashes = new Set<string>();
   for (const item of input) {
     const commit = yield* validateCommit(item);
+    if (commit.hash === pinned.hash && !sameCommit(commit, pinned)) return yield* unsupported();
     if (hashes.has(commit.hash)) return yield* unsupported();
     const previous = commits.at(-1);
     if (previous && previous.parents[0] !== commit.hash) return yield* unsupported();
     hashes.add(commit.hash);
+    // Also validate the lookahead's outgoing edge, which has no adjacent returned commit.
+    if (commit.parents[0] && hashes.has(commit.parents[0])) return yield* unsupported();
     commits.push(commit);
   }
   if (offset === 0 && commits[0]?.hash !== pinned.hash) return yield* unsupported();
