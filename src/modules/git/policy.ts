@@ -85,10 +85,10 @@ const validate = Effect.fnUntraced(function* (
       : contentType?.toLowerCase() !== `application/x-${service}-request`
   )
     return yield* denied(415);
-  const encoding = request.headers.get("content-encoding");
+  const encoding = request.headers.get("content-encoding")?.toLowerCase();
   if (
-    encoding !== null &&
-    encoding.toLowerCase() !== "identity" &&
+    encoding !== undefined &&
+    encoding !== "identity" &&
     !(encoding === "gzip" && !discovery && scope === "read")
   )
     return yield* denied(415);

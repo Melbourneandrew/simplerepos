@@ -341,7 +341,8 @@ test("strict content types and encoding rules precede authentication and reposit
       "GZip",
       "gzip",
     ]) {
-      if (!operation.discovery && operation.scope === "read" && encoding === "gzip") continue;
+      if (!operation.discovery && operation.scope === "read" && encoding.toLowerCase() === "gzip")
+        continue;
       const input = operationRequest(operation);
       input.headers.set("content-encoding", encoding);
       const { calls, policy } = harness(owner);
@@ -359,7 +360,7 @@ test("strict content types and encoding rules precede authentication and reposit
 
 test("gzip upload-pack stays opaque, unused and byte-identical", async () => {
   const bytes = new Uint8Array([31, 139, 8, 0, 255, 128, 1, 0]);
-  for (const encoding of ["gzip"]) {
+  for (const encoding of ["gzip", "GZIP", "GZip"]) {
     const input = request("git-upload-pack", {
       method: "POST",
       headers: {
@@ -369,6 +370,7 @@ test("gzip upload-pack stays opaque, unused and byte-identical", async () => {
       body: bytes,
     });
     assert.equal((await run(harness().policy.authorize(input))).scope, "read");
+    assert.equal(input.headers.get("content-encoding"), encoding);
     assert.equal(input.bodyUsed, false);
     assert.equal(input.body?.locked, false);
     assert.deepEqual(new Uint8Array(await input.arrayBuffer()), bytes);

@@ -67,9 +67,10 @@ request headers, metadata, errors, cookies, redirects or SSO information.
   (case-insensitive, no parameters). Discovery has no Content-Type.
   Unsupported representations are 415 before authentication/metadata.
 - Missing/identity Content-Encoding is accepted. **Upload-pack POST also accepts
-  lowercase canonical `gzip`**: the body remains opaque, unlocked, unconsumed
-  and unchanged. Uppercase/mixed-case GZIP is rejected with 415 so accepted
-  encoding exactly matches the parent's forwarding rule. Receive-pack accepts
+  `gzip` case-insensitively**: the body remains opaque, unlocked, unconsumed
+  and unchanged, including the original header spelling. The parent must
+  normalize the forwarded Content-Encoding with `.toLowerCase()` so uppercase
+  or mixed-case GZIP does not lose its encoding header. Receive-pack accepts
   identity only. Multiple codings and other codings fail.
 - Content-Length, if supplied, must be unsigned decimal. Discovery length must
   be zero. Known receive-pack length over 10 MiB returns 413 before lookups.
