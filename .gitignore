@@ -1,9 +1,12 @@
 node_modules/
 .wrangler/
 dist/
-.dev.vars
-.env
+.dev.vars*
+.env*
+!.dev.vars.example
+!.env.example
 
 .next/
 .open-next/
 *.tsbuildinfo
+next-env.d.ts
