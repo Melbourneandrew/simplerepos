@@ -36,7 +36,7 @@ const RAW_LIMIT = 10 * 1024 * 1024;
 const oversized = (resource: string, maximum: number) =>
   new ContentError({ reason: "oversized", limit: { resource, maximum } });
 const unsupported = () => new ContentError({ reason: "unsupported" });
-const Hash = Schema.String.check(Schema.isPattern(/^[a-f0-9]{40}$/));
+const Hash = Schema.String.check(Schema.isMaxLength(40), Schema.isPattern(/^[a-f0-9]{40}$/));
 const Segment = Schema.String.check(
   Schema.isMinLength(1),
   Schema.isPattern(/^(?!\.{1,2}$)[^/\\]+$/u),
