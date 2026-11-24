@@ -623,3 +623,114 @@ test("policy error responses contain only fixed safe bodies and headers, with a 
     if (![400, 401, 404, 405, 413, 415, 503].includes(status)) assert.equal(response.status, 503);
   }
 });
+
+test("all four operations check expiry/revocation afresh and never cache primary rows", async () => {
+  const token = `sr_${"a".repeat(64)}`;
+  const authorization = `Basic ${btoa(`alice:${token}`)}`;
+  let now = 1000;
+  let revoked = false;
+  let generation = 0;
+  const events: string[] = [];
+  const credentials = makeGitCredentials(
+    {
+      credential: (username, digest, time) =>
+        Effect.sync(() => {
+          events.push("credential-primary");
+          assert.equal(username, "alice");
+          assert.match(digest, /^[a-f0-9]{64}$/);
+          assert.equal(time, now);
+          return !revoked && time < 2000
+            ? {
+                id: "alice-id",
+                username: "alice",
+                email: "private-email",
+                accessSub: "private-subject",
+                accessIssuer: "private-issuer",
+                createdAt: row.createdAt,
+              }
+            : undefined;
+        }),
+      issueCredential: () => Effect.fail(new PersistenceError({ reason: "unavailable" })),
+      credentials: () => Effect.succeed([]),
+      revokeCredential: () => Effect.void,
+    },
+    () => now,
+  );
+  const policy = makeGitPolicy(
+    credentials,
+    {
+      findAuthorized: () =>
+        Effect.sync(() => {
+          events.push("metadata-primary");
+          return { ...row, defaultBranch: `branch-${++generation}` };
+        }),
+    },
+    origin,
+  );
+  for (const operation of operations) {
+    assert.equal(
+      (await run(policy.authorize(operationRequest(operation, authorization)))).repository
+        .defaultBranch,
+      `branch-${generation}`,
+    );
+  }
+  assert.equal(generation, 4);
+  assert.deepEqual(
+    events,
+    Array.from({ length: 4 }, () => ["credential-primary", "metadata-primary"]).flat(),
+  );
+  now = 2000;
+  for (const operation of operations) {
+    assert.equal(
+      (await failure(policy.authorize(operationRequest(operation, authorization)))).status,
+      401,
+    );
+  }
+  now = 1000;
+  revoked = true;
+  for (const operation of operations) {
+    assert.equal(
+      (await failure(policy.authorize(operationRequest(operation, authorization)))).status,
+      401,
+    );
+  }
+  assert.equal(generation, 4);
+  assert.deepEqual(
+    events.slice(8),
+    Array.from({ length: 8 }, () => "credential-primary"),
+  );
+});
+
+test("canonical allowed names retain exact spelling, and preserved raw path aliases are rejected", async () => {
+  for (const [username, name] of [
+    ["alice", "dot.name_1-2"],
+    ["123", "a"],
+    ["a".repeat(39), "b".repeat(100)],
+  ]) {
+    const calls: unknown[] = [];
+    const { credentials } = harness(owner);
+    const policy = makeGitPolicy(
+      credentials,
+      {
+        findAuthorized: (owner, repository) => {
+          calls.push([owner, repository]);
+          return Effect.succeed({ ...row, owner, name: repository });
+        },
+      },
+      origin,
+    );
+    await run(policy.authorize(request(undefined, {}, `${origin}/${username}/${name}.git/`)));
+    assert.deepEqual(calls, [[username, name]]);
+  }
+  for (const alias of [
+    `${origin}/other/../alice/project.git/info/refs?service=git-upload-pack`,
+    `${origin}/other/%2e%2e/alice/project.git/info/refs?service=git-upload-pack`,
+    `${origin}/alice/project.git/%2e/info/refs?service=git-upload-pack`,
+  ]) {
+    const input = request();
+    Object.defineProperty(input, "url", { value: alias });
+    const { calls, policy } = harness(owner);
+    assert.equal((await failure(policy.authorize(input))).status, 400);
+    assert.deepEqual(calls, []);
+  }
+});
