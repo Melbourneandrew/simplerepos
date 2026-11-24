@@ -119,7 +119,13 @@ export function makePersistence(binding: D1Database) {
         if (proof.accessIssuer === LEGACY_ISSUER || proof.consumedUserId) fail("conflict");
         await db.insert(onboardingProofs).values(proof);
       }),
-    completeOnboarding: (tokenHash: string, username: string, userId: string, now = Date.now()) =>
+    completeOnboarding: (
+      tokenHash: string,
+      username: string,
+      userId: string,
+      now = Date.now(),
+      sessionHash?: string,
+    ) =>
       boundary(async () => {
         const proof = await db
           .select()
@@ -129,7 +135,7 @@ export function makePersistence(binding: D1Database) {
           )
           .get();
         if (!proof || proof.accessIssuer === LEGACY_ISSUER) return fail("expired");
-        await atomicBatch([
+        const result = await atomicBatch([
           admit(
             "account",
             "installation",
@@ -144,10 +150,13 @@ export function makePersistence(binding: D1Database) {
           SELECT ${userId}, access_issuer, access_sub, ${username}, email FROM onboarding_proofs
           WHERE token_hash=${tokenHash} AND changes()=1`),
           db.run(sql`UPDATE onboarding_proofs SET consumed_user_id=(SELECT id FROM users WHERE access_issuer=${proof.accessIssuer} AND access_sub=${proof.accessSub})
-          WHERE token_hash=${tokenHash} AND EXISTS (SELECT 1 FROM users WHERE access_issuer=${proof.accessIssuer} AND access_sub=${proof.accessSub})`),
+          WHERE token_hash=${tokenHash} AND consumed_user_id IS NULL AND EXISTS (SELECT 1 FROM users WHERE access_issuer=${proof.accessIssuer} AND access_sub=${proof.accessSub})`),
+          db.run(sql`INSERT INTO sessions(token_hash,user_id,access_sub,email,expires_at)
+            SELECT ${sessionHash ?? null}, id, access_sub, email, ${now + SESSION_LIFETIME} FROM users
+            WHERE access_issuer=${proof.accessIssuer} AND access_sub=${proof.accessSub} AND changes()=1 AND ${sessionHash ?? null} IS NOT NULL`),
         ]);
         const account = await db.select().from(users).where(identityWhere(proof)).get();
-        if (account) return account;
+        if (account) return { ...account, sessionIssued: result[3].meta.changes === 1 };
         if (
           await db
             .select({ id: users.id })

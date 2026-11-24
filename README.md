@@ -23,6 +23,10 @@ The prototype is intentionally **sample data only**. Browsing, search, branch na
 
 All routes are dynamically server-rendered. Application interaction uses server actions, native forms, links, and native details elements. The UI uses shadcn components, a GitHub-style system font stack, and a restrained dark layout inspired by macrogrants.com.
 
+## Backend integration progress
+
+Primary-D1 persistence and the browser identity backend now have isolated tests and forward migrations. [Persistence boundaries](docs/persistence.md) and [browser identity](docs/auth.md) describe their contracts and failure recovery. The preview views are not yet wired to these services; live Access policy/audience, repository storage, Git transport and hosted verification remain unfinished. Backend test success is not a ready Git host.
+
 ## Stack and layout
 
 - Next.js App Router, TypeScript, React Server Components.
@@ -35,7 +39,7 @@ All routes are dynamically server-rendered. Application interaction uses server 
 src/
   app/                       Next.js routes and framework entry points
   modules/
-    auth/server/             Cloudflare Access JWT verification primitives
+    auth/                    Access verification, onboarding/session flow and HTTP boundary
     database/                Drizzle schema, D1 client, Effect repository store
     git/                     Smart HTTP route allowlist and ref packet parsing
     layout/                  Shared page shell

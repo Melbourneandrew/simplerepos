@@ -140,3 +140,12 @@ export const releasedRepositoryRequests = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.ownerId, t.requestKey] })],
 );
+
+export const loginIntents = sqliteTable(
+  "login_intents",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    expiresAt: integer("expires_at").notNull(),
+  },
+  (t) => [index("login_intents_expiry").on(t.expiresAt)],
+);

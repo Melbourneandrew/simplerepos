@@ -1,28 +1,57 @@
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { Schema } from "effect";
+import { createRemoteJWKSet, errors, type JWTVerifyGetKey, jwtVerify } from "jose";
+import { type AuthConfiguration, AuthError } from "../domain/model";
+
 export const hash = async (value: string) =>
   Array.from(
     new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))),
     (x) => x.toString(16).padStart(2, "0"),
   ).join("");
 export const randomToken = () =>
-  crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "");
+  Array.from(crypto.getRandomValues(new Uint8Array(32)), (x) =>
+    x.toString(16).padStart(2, "0"),
+  ).join("");
 const keysets = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
-export async function verifyAccess(token: string, team: string, aud: string) {
-  if (!/^[a-z0-9-]+\.cloudflareaccess\.com$/.test(team) || !aud)
-    throw new Error("Cloudflare Access is not configured");
-  const issuer = `https://${team}`;
-  let keys = keysets.get(issuer);
+const Human = Schema.Struct({
+  sub: Schema.String.check(Schema.isMinLength(1)),
+  email: Schema.String.check(Schema.isMinLength(1)),
+  type: Schema.Literal("app"),
+});
+export async function verifyAccess(
+  token: string,
+  config: AuthConfiguration,
+  options: { keys?: JWTVerifyGetKey; now?: Date } = {},
+) {
+  if (!token || token.length > 32768) throw new AuthError({ reason: "assertion" });
+  const issuer = `https://${config.teamDomain}`;
+  let keys = options.keys ?? keysets.get(issuer);
   if (!keys) {
-    keys = createRemoteJWKSet(new URL(`${issuer}/cdn-cgi/access/certs`));
-    keysets.set(issuer, keys);
+    const remote = createRemoteJWKSet(new URL(`${issuer}/cdn-cgi/access/certs`), {
+      timeoutDuration: 5000,
+    });
+    keysets.set(issuer, remote);
+    keys = remote;
   }
-  const { payload } = await jwtVerify(token, keys, {
-    issuer,
-    audience: aud,
-    algorithms: ["RS256"],
-    requiredClaims: ["exp", "sub", "email"],
-  });
-  if (typeof payload.sub !== "string" || typeof payload.email !== "string")
-    throw new Error("Human identity required");
-  return { sub: payload.sub, email: payload.email };
+  try {
+    const { payload } = await jwtVerify(token, keys, {
+      issuer,
+      audience: config.audience,
+      algorithms: ["RS256"],
+      requiredClaims: ["iss", "aud", "exp", "sub", "email", "type"],
+      currentDate: options.now,
+    });
+    const identity = Schema.decodeUnknownSync(Human)(payload);
+    return { accessIssuer: issuer, accessSub: identity.sub, email: identity.email };
+  } catch (error) {
+    const invalid =
+      error instanceof errors.JWTClaimValidationFailed ||
+      error instanceof errors.JWTExpired ||
+      error instanceof errors.JWTInvalid ||
+      error instanceof errors.JWSInvalid ||
+      error instanceof errors.JOSEAlgNotAllowed ||
+      error instanceof errors.JWSSignatureVerificationFailed ||
+      error instanceof errors.JWKSNoMatchingKey ||
+      Schema.isSchemaError(error);
+    throw new AuthError({ reason: invalid ? "assertion" : "unavailable" });
+  }
 }
