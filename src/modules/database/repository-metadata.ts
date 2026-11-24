@@ -55,6 +55,14 @@ export function makeRepositoryMetadata(binding: D1Database) {
           .where(eq(users.username, username))
           .get(),
       ),
+    request: (ownerId: string, requestKey: string) =>
+      boundary(() =>
+        db
+          .select()
+          .from(repos)
+          .where(and(eq(repos.ownerId, ownerId), eq(repos.requestKey, requestKey)))
+          .get(),
+      ),
     reservation: (ownerId: string, name: string) =>
       boundary(() =>
         db

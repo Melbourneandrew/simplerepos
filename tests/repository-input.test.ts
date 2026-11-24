@@ -29,13 +29,14 @@ test("repository inputs normalize names, default private and bound fields", asyn
     { description: "a".repeat(181) },
     { visibility: "PUBLIC" },
     { requestKey: "bad" },
+    { requestKey: `${"a".repeat(64)}\n` },
   ])
     await assert.rejects(run(repositoryInput({ ...input, ...invalid })));
 });
 test("deployment mapping configuration excludes URL and namespace injection", async () => {
   const configuration = { accountId: "a".repeat(32), namespace: "simplerepos" };
   assert.deepEqual(await run(decodeArtifactConfiguration(configuration)), configuration);
-  for (const namespace of ["../other", "/other", "x?y", "x#z", "x\\y", ""])
+  for (const namespace of ["../other", "/other", "x?y", "x#z", "x\\y", "simplerepos\n", ""])
     await assert.rejects(run(decodeArtifactConfiguration({ ...configuration, namespace })));
   await assert.rejects(
     run(decodeArtifactConfiguration({ ...configuration, accountId: "https://attacker.invalid" })),

@@ -17,12 +17,12 @@ export class RepositoryError extends Schema.TaggedError<RepositoryError>()("Repo
   ]),
   revision: Schema.optionalKey(Schema.String),
 }) {}
-const Name = Schema.String.check(Schema.isPattern(/^[a-z0-9._-]{1,100}$/));
+const Name = Schema.String.check(Schema.isPattern(/^[a-z0-9._-]{1,100}(?![\s\S])/));
 const Create = Schema.Struct({
   name: Name,
   description: Schema.String.check(Schema.isMaxLength(180)),
   visibility: Schema.Literals(["public", "private"]),
-  requestKey: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
+  requestKey: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}(?![\s\S])/)),
 });
 export const normalizeRepositoryName = Effect.fn("normalizeRepositoryName")(function* (
   input: unknown,
@@ -53,8 +53,8 @@ export const repositoryInput = Effect.fn("repositoryInput")(function* (input: {
   return { name, description, visibility, requestKey };
 });
 export const ArtifactConfiguration = Schema.Struct({
-  accountId: Schema.String.check(Schema.isPattern(/^[a-f0-9]{32}$/)),
-  namespace: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/)),
+  accountId: Schema.String.check(Schema.isPattern(/^[a-f0-9]{32}(?![\s\S])/)),
+  namespace: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}(?![\s\S])/)),
 });
 export type ArtifactConfiguration = typeof ArtifactConfiguration.Type;
 export const decodeArtifactConfiguration = (input: unknown) =>
