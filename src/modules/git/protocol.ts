@@ -92,7 +92,10 @@ function validateCapabilities(capabilities: string): void {
  * returning a partial/empty list. Complete flush-only advertisements and valid
  * capability sentinels represent empty repositories. Missing flushes still fail.
  */
-export function parseRefs(bytes: Uint8Array): GitBranchRef[] {
+export function parseAdvertisement(bytes: Uint8Array): {
+  branches: GitBranchRef[];
+  refs: GitBranchRef[];
+} {
   if (bytes.byteLength > MAX_ADVERTISEMENT_BYTES) throw new OversizedAdvertisementError("bytes");
   const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
   let position = 0;
@@ -136,6 +139,7 @@ export function parseRefs(bytes: Uint8Array): GitBranchRef[] {
   }
 
   const branches: GitBranchRef[] = [];
+  const refs: GitBranchRef[] = [];
   const seen = new Set<string>();
   let refCount = 0;
   let empty = false;
@@ -174,6 +178,7 @@ export function parseRefs(bytes: Uint8Array): GitBranchRef[] {
       if (peeled && !seen.has(baseName)) malformed("Peeled tag without an advertised tag");
       if (seen.has(name)) malformed("Duplicate ref name");
       seen.add(name);
+      if (!peeled && name !== "HEAD") refs.push({ name, hash: hash.toLowerCase() });
       if (name.startsWith("refs/heads/")) {
         if (branches.length === MAX_ADVERTISEMENT_BRANCHES) {
           throw new OversizedAdvertisementError("branches");
@@ -185,5 +190,9 @@ export function parseRefs(bytes: Uint8Array): GitBranchRef[] {
     line = packet();
   }
   if (position !== bytes.length) malformed("Trailing data after advertisement flush");
-  return branches;
+  return { branches, refs };
+}
+
+export function parseRefs(bytes: Uint8Array): GitBranchRef[] {
+  return parseAdvertisement(bytes).branches;
 }

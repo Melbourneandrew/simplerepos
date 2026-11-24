@@ -2,7 +2,7 @@ import { Effect, Schema } from "effect";
 import {
   MAX_ADVERTISEMENT_BYTES,
   OversizedAdvertisementError,
-  parseRefs,
+  parseAdvertisement,
   UnsupportedAdvertisementError,
 } from "../../git/protocol";
 import { ArtifactConfiguration } from "../domain/input";
@@ -254,7 +254,7 @@ export async function boundedAdvertisement(response: Response, budget: ArtifactB
   }
   return result;
 }
-export const discoverBranches = Effect.fn("discoverBranches")(function* (
+export const discoverRefs = Effect.fn("discoverRefs")(function* (
   repo: ArtifactsRepo,
   remote: ArtifactRemote,
   budget: ArtifactBudget,
@@ -278,7 +278,8 @@ export const discoverBranches = Effect.fn("discoverBranches")(function* (
       if (
         response.status !== 200 ||
         response.headers.get("content-type")?.split(";", 1)[0].trim() !==
-          "application/x-git-upload-pack-advertisement"
+          "application/x-git-upload-pack-advertisement" ||
+        ![null, "identity"].includes(response.headers.get("content-encoding"))
       ) {
         void response.body?.cancel().catch(() => {});
         return yield* new ArtifactError({ reason: "unavailable" });
@@ -288,12 +289,23 @@ export const discoverBranches = Effect.fn("discoverBranches")(function* (
         catch: artifactFailure,
       });
       return yield* attempt(() =>
-        parseRefs(bytes)
-          .map((ref) => ({ ...ref, hash: ref.hash.toLowerCase() }))
+        parseAdvertisement(bytes)
+          .refs.map((ref) => ({ ...ref, hash: ref.hash.toLowerCase() }))
           .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)),
       );
     }),
   );
+});
+export const discoverBranches = Effect.fn("discoverBranches")(function* (
+  repo: ArtifactsRepo,
+  remote: ArtifactRemote,
+  budget: ArtifactBudget,
+  fetcher: typeof fetch = fetch,
+) {
+  const refs = yield* discoverRefs(repo, remote, budget, fetcher);
+  return refs
+    .filter((ref) => ref.name.startsWith("refs/heads/"))
+    .map((ref) => ({ ...ref, name: ref.name.slice(11) }));
 });
 const TokenList = Schema.Struct({
   total: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),

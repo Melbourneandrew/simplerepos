@@ -240,3 +240,17 @@ test("command byte budget includes preamble and never accepts an oversized prefi
   failure(() => parsePushCommands(oversized), "oversized");
   failure(() => new PushCommandReader().append(oversized), "oversized");
 });
+
+test("native send-pack's leading capability separator is supported without whitespace normalization", () => {
+  assert.equal(parsed(request(" report-status-v2 side-band-64k")).report, "v2");
+  assert.equal(parsed(request(" report-status-v2 side-band-64k")).sideband, true);
+  assert.equal(parsed(request("")).report, null);
+  for (const caps of [
+    " ",
+    "  report-status",
+    "\treport-status",
+    " report-status  quiet",
+    " report-status ",
+  ])
+    failure(() => parsed(request(caps)));
+});
