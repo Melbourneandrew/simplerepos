@@ -8,6 +8,20 @@
       "when": 1795311059569,
       "tag": "0000_regular_gauntlet",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1795493855158,
+      "tag": "0001_lush_changeling",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795494357224,
+      "tag": "0002_furry_mephistopheles",
+      "breakpoints": true
     }
   ]
 }
