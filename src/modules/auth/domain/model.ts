@@ -2,6 +2,7 @@ import { Effect, Schema } from "effect";
 
 export class AuthError extends Schema.TaggedError<AuthError>()("AuthError", {
   reason: Schema.Literals([
+    "busy",
     "configuration",
     "unavailable",
     "assertion",
@@ -57,3 +58,6 @@ export const AUTH_COOKIES = {
   proof: "__Host-sr-onboarding",
   session: "__Host-sr-session",
 } as const;
+
+export const MAX_LOGIN_INTENTS = 1000;
+export const INTENT_CLEANUP_BATCH = 64;

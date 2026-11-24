@@ -10,7 +10,7 @@ The Worker validates signed RS256 Access assertions against trusted issuer JWKS,
 
 ## Exchanges
 
-- Same-origin `POST /auth/start` creates a five-minute opaque login intent and redirects to the callback with matching state. The intent digest is stored in D1; it can be consumed once.
+- Same-origin `POST /auth/start` creates a five-minute opaque login intent and redirects to the callback with matching state. The intent digest is stored in D1; it can be consumed once. Each start removes at most 64 expired rows from each of the intent, proof and session tables in a bounded cleanup batch before a single conditional insertion enforces an installation budget of 1,000 outstanding intents. Saturation returns a retryable busy result without another row. This bounds transient storage without restricting account eligibility; it is not a monetary-spend cap or a substitute for edge abuse controls.
 - `GET /auth/callback` requires the cookie/state pair, unexpired intent and signed human assertion. A returning identity receives a new seven-day owner session. An unregistered identity receives a five-minute restricted onboarding proof, not owner access.
 - Same-origin URL-encoded `POST /auth/complete` validates the canonical username and atomically admits/claims the account, consumes the proof and inserts its session. Correctable name errors retain the proof. Concurrent submissions converge on one account and one session per proof. A consumed proof cannot mint another session. If the original cookie response was lost, a new verified login restores the account without charging account admission again.
 - Same-origin `POST /auth/logout` acknowledges success only after durable session invalidation and clears the browser credentials. Git credentials are independent.

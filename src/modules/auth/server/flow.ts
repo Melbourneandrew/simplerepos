@@ -52,7 +52,7 @@ export function makeAuthFlow(
     proof,
     start: Effect.fn("AuthFlow.start")(function* () {
       const value = yield* secret;
-      yield* exchange.createIntent(yield* digest(value), clock() + AUTH_EXCHANGE_LIFETIME);
+      yield* exchange.createIntent(yield* digest(value), clock() + AUTH_EXCHANGE_LIFETIME, clock());
       return {
         location: `/auth/callback?state=${value}`,
         cookies: [cookie(AUTH_COOKIES.intent, value, AUTH_EXCHANGE_LIFETIME)],

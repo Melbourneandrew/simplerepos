@@ -268,3 +268,65 @@ test("HTTP exchange enforces canonical origin, mutation origin, method, bounded 
     await f.dispose();
   }
 });
+
+test("anonymous intent state has bounded cleanup and atomic capacity admission", async () => {
+  const f = await fixture();
+  try {
+    const expires = Date.now() + AUTH_EXCHANGE_LIFETIME;
+    for (let start = 0; start < 999; start += 100) {
+      await f.db.batch(
+        Array.from({ length: Math.min(100, 999 - start) }, (_, i) =>
+          f.db
+            .prepare("INSERT INTO login_intents(token_hash,expires_at) VALUES(?,?)")
+            .bind(`seed-${start + i}`, expires),
+        ),
+      );
+    }
+    const results = await Promise.all(
+      Array.from({ length: 8 }, () =>
+        run(
+          f.flow
+            .start()
+            .pipe(Effect.match({ onSuccess: () => "ok", onFailure: (error) => error.reason })),
+        ),
+      ),
+    );
+    assert.equal(results.filter((r) => r === "ok").length, 1);
+    assert.equal(results.filter((r) => r === "busy").length, 7);
+    assert.equal(await f.db.prepare("SELECT count(*) AS n FROM login_intents").first("n"), 1000);
+    const busy = await handleAuth(f.request("/auth/start"), config, f.flow);
+    assert.equal(busy.headers.get("location"), "/login?error=busy");
+    assert.equal(busy.headers.getSetCookie().length, 0);
+    for (const [suffix, expiry] of [
+      ["expired", expires],
+      ["active", expires + 3 * AUTH_EXCHANGE_LIFETIME],
+    ] as const) {
+      await f.db.batch([
+        f.db
+          .prepare(
+            "INSERT INTO onboarding_proofs(token_hash,access_issuer,access_sub,email,expires_at) VALUES(?, 'https://issuer','subject','email',?)",
+          )
+          .bind(suffix, expiry),
+        f.db
+          .prepare(
+            "INSERT INTO sessions(token_hash,access_sub,email,expires_at) VALUES(?,'subject','email',?)",
+          )
+          .bind(suffix, expiry),
+      ]);
+    }
+    f.advance(2 * AUTH_EXCHANGE_LIFETIME);
+    await run(f.flow.start());
+    assert.deepEqual(
+      (await f.db.prepare("SELECT token_hash FROM onboarding_proofs").all()).results,
+      [{ token_hash: "active" }],
+    );
+    assert.deepEqual((await f.db.prepare("SELECT token_hash FROM sessions").all()).results, [
+      { token_hash: "active" },
+    ]);
+    assert.equal(await f.db.prepare("SELECT count(*) AS n FROM login_intents").first("n"), 937);
+    for (let i = 0; i < 16; i++) await run(f.flow.start());
+    assert.equal(await f.db.prepare("SELECT count(*) AS n FROM login_intents").first("n"), 17);
+  } finally {
+    await f.dispose();
+  }
+});
