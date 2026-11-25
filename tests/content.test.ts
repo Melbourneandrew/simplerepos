@@ -824,3 +824,60 @@ test("commit details retains missing/errors and enforces identity/schema/metadat
   await fails(readCommitDetails(repo, call, "main"), "unsupported");
   assert.deepEqual(calls, []);
 });
+
+test("oversized returned blobs are rejected before application byte copies or streams", async () => {
+  // No large allocation: the provider boundary has already returned a Blob.
+  // A synthetic size probes only what the application does AFTER that return.
+  class OversizedBlob extends Blob {
+    override get size() {
+      return 32 * 1024 * 1024;
+    }
+    override arrayBuffer(): Promise<ArrayBuffer> {
+      assert.fail("must not copy rejected blob bytes");
+    }
+    override text(): Promise<string> {
+      assert.fail("must not decode rejected blob bytes");
+    }
+    override stream(): ReadableStream<Uint8Array<ArrayBuffer>> {
+      assert.fail("must not stream rejected blob bytes");
+    }
+  }
+  for (const read of [readContent, readRaw]) {
+    const { repo, calls } = fake({ readBlob: async () => new OversizedBlob() });
+    await fails<unknown>(read(repo, call, pinned, ["file.txt"]), "oversized");
+    assert.deepEqual(
+      calls.map(([kind]) => kind),
+      ["commit", "tree", "blob"],
+    );
+  }
+});
+
+test("oversized returned arrays are rejected before entry access or schema copies", async () => {
+  // Sparse arrays and throwing getters model an already-returned count without
+  // allocating a provider-limit tree or triggering resource exhaustion.
+  const trap = <A>(length: number): A[] => {
+    const values = new Array<A>(length);
+    Object.defineProperty(values, "0", {
+      get: () => assert.fail("must not inspect rejected array"),
+    });
+    return values;
+  };
+  const tree = fake({ readTree: async () => trap<ArtifactsTreeEntry>(1001) });
+  await fails(readContent(tree.repo, call, pinned, []), "oversized");
+  assert.deepEqual(
+    tree.calls.map(([kind]) => kind),
+    ["commit", "tree"],
+  );
+  const history = fake({ log: async () => trap<ArtifactsCommitMetadata>(52) });
+  await fails(readHistory(history.repo, call, pinned, 0), "oversized");
+  assert.deepEqual(
+    history.calls.map(([kind]) => kind),
+    ["commit", "log"],
+  );
+  const metadata = fake({ readCommit: async () => ({ ...commit(), parents: trap<string>(6100) }) });
+  await fails(readCommitDetails(metadata.repo, call, pinned), "oversized");
+  assert.deepEqual(
+    metadata.calls.map(([kind]) => kind),
+    ["commit"],
+  );
+});
