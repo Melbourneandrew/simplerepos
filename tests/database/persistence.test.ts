@@ -291,6 +291,104 @@ test("installation reservation limit is enforced across owners", async () => {
   }
 });
 
+test("concurrent reservations cross the tenth owner slot exactly once and retain failed capacity", async () => {
+  const f = await fixture();
+  try {
+    await f.owner("alice");
+    for (let i = 0; i < 9; i++)
+      await run(
+        f.store.reserveRepository(f.repository("alice", i), now + Math.floor(i / 5) * HOUR),
+      );
+    const time = now + 2 * HOUR;
+    const inputs = Array.from({ length: 8 }, (_, i) => f.repository("alice", 20 + i));
+    const results = await Promise.all(
+      inputs.map((input) => outcome(f.store.reserveRepository(input, time))),
+    );
+    assert.equal(results.filter((r) => r === "ok").length, 1);
+    assert.equal(results.filter((r) => r === "repository_owner").length, 7);
+    const winner = inputs[results.indexOf("ok")];
+    await run(f.store.markRepository("alice", winner.id, winner.artifactName, "failed"));
+    const replay = await run(f.store.reserveRepository(winner, time));
+    assert.equal(replay.created, false);
+    assert.equal(replay.repository.id, winner.id);
+    assert.equal(replay.repository.status, "failed");
+    assert.equal(
+      await outcome(f.store.reserveRepository(f.repository("alice", 40), time)),
+      "repository_owner",
+    );
+    assert.equal(await f.count("SELECT count(*) AS count FROM repos"), 10);
+    assert.equal(
+      await f.count("SELECT sum(used) AS count FROM quota_windows WHERE kind='repository'"),
+      10,
+    );
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("cross-owner contenders admit only installation slot 100; confirmed absence frees capacity but never refunds admission", async () => {
+  const f = await fixture();
+  try {
+    await f.owner("alice");
+    await f.owner("bob");
+    // Seed only temporary D1: 11 owners with nine reservations each, no provider allocation.
+    await f.db.batch(
+      Array.from({ length: 11 }, (_, i) =>
+        f.db
+          .prepare(
+            "INSERT INTO users(id,access_issuer,access_sub,username,email) VALUES(?, 'https://issuer.invalid', ?, ?, 'seed@example.invalid')",
+          )
+          .bind(`seed-owner-${i}`, `seed-owner-${i}`, `seed-owner-${i}`),
+      ),
+    );
+    await f.db.batch(
+      Array.from({ length: 99 }, (_, i) =>
+        f.db
+          .prepare(
+            "INSERT INTO repos(id,owner_id,name,artifact_name,status) VALUES(?,?,?,?, 'creating')",
+          )
+          .bind(`seed-${i}`, `seed-owner-${Math.floor(i / 9)}`, `seed-${i}`, `opaque-seed-${i}`),
+      ),
+    );
+    const inputs = Array.from({ length: 8 }, (_, i) => f.repository(i % 2 ? "alice" : "bob", i));
+    const results = await Promise.all(
+      inputs.map((input) => outcome(f.store.reserveRepository(input, now))),
+    );
+    assert.equal(results.filter((r) => r === "ok").length, 1);
+    assert.equal(results.filter((r) => r === "repository_installation").length, 7);
+    const winner = inputs[results.indexOf("ok")];
+    await run(f.store.markRepository(winner.ownerId, winner.id, winner.artifactName, "failed"));
+    const replays = await Promise.all(
+      Array.from({ length: 8 }, () => run(f.store.reserveRepository(winner, now))),
+    );
+    assert.ok(replays.every((r) => !r.created && r.repository.id === winner.id));
+    const denied = inputs[results.indexOf("repository_installation")];
+    assert.equal(await outcome(f.store.reserveRepository(denied, now)), "repository_installation");
+    assert.equal(await f.count("SELECT count(*) AS count FROM repos"), 100);
+    assert.equal(
+      await f.count("SELECT sum(used) AS count FROM quota_windows WHERE kind='repository'"),
+      1,
+    );
+    assert.equal(
+      await run(f.store.releaseConfirmedAbsent(winner.ownerId, winner.id, winner.artifactName)),
+      true,
+    );
+    assert.equal(await outcome(f.store.reserveRepository(winner, now)), "released");
+    assert.equal(
+      await f.count("SELECT sum(used) AS count FROM quota_windows WHERE kind='repository'"),
+      1,
+    );
+    assert.equal(await outcome(f.store.reserveRepository(denied, now)), "ok");
+    assert.equal(await f.count("SELECT count(*) AS count FROM repos"), 100);
+    assert.equal(
+      await f.count("SELECT sum(used) AS count FROM quota_windows WHERE kind='repository'"),
+      2,
+    );
+  } finally {
+    await f.dispose();
+  }
+});
+
 test("credentials have owner-bound one-time issuance, fixed expiry and durable revocation", async () => {
   const f = await fixture();
   try {
