@@ -165,10 +165,15 @@ try {
   const design = await http("/design");
   assert.equal(design.status, 307);
   assert.equal(design.headers.location, "/about#system-design");
-  const image = await http("/opengraph-image");
+  const image = await http("/remote-origin.png");
   assert.equal(image.status, 200);
   assert.equal(image.headers["content-type"], "image/png");
-  assert.deepEqual(image.bytes.subarray(1, 4), Buffer.from("PNG"));
+  assert.deepEqual(image.bytes, await readFile("public/remote-origin.png"));
+  assert.match(
+    home.bytes.toString(),
+    /property="og:image" content="https:\/\/simplerepos.melbourneandrew.com\/remote-origin.png"/,
+  );
+  assert.match(home.bytes.toString(), /name="twitter:card" content="summary_large_image"/);
   const denied = await http(`/${owner}/${privateName}/raw?rev=${"a".repeat(40)}&path=README.md`);
   assert.equal(denied.status, 404);
   assert.doesNotMatch(denied.bytes.toString(), /local-/);

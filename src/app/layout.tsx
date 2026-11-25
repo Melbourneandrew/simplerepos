@@ -1,10 +1,6 @@
-import type { Metadata } from "next";
 import "./globals.css";
-export const metadata: Metadata = {
-  title: { default: "Simple Repos", template: "%s · Simple Repos" },
-  description: "Simple Git repository hosting. Code, branches, commits, and nothing extra.",
-  robots: { index: false, follow: false },
-};
+import { siteMetadata } from "@/modules/layout/metadata";
+export const metadata = siteMetadata;
 export const dynamic = "force-dynamic";
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
