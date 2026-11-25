@@ -18,3 +18,25 @@ The Worker validates signed RS256 Access assertions against trusted issuer JWKS,
 All browser credentials use `__Host-` Secure/HttpOnly/SameSite=Lax cookies with root path and no Domain. Secrets are generated before persistence and returned only after acknowledged writes; D1 stores digests. Responses are private/no-store and nosniff. The outer Worker response boundary uses `same-origin` referrer policy for HTML documents so native browser form POSTs retain the canonical Origin; cross-origin requests still omit Referer. Non-HTML responses, including auth redirects containing callback state, retain `no-referrer`. Exact-Origin checks remain mandatory; missing, null, and foreign Origins are rejected. Do not log assertions, cookie values or callback state URLs. The completion form is bounded to 4 KiB of actual UTF-8 body bytes; identity is never read from its fields.
 
 The tests use signed disposable local JWKS fixtures and isolated local D1 with remote bindings disabled. They are not evidence of a live Cloudflare Access policy or public-signup seat eligibility. The UI and installation-wide alternate-host checks are subsequent integration work; these auth endpoints already reject a noncanonical origin.
+
+## Native browser regression
+
+After `npm ci` and `npm run build:worker`, use a fresh disposable local D1 directory:
+
+```sh
+npx playwright install chromium
+STATE=$(mktemp -d /tmp/simplerepos-local-native-XXXXXX)
+npx wrangler d1 migrations apply DB --local --persist-to "$STATE"
+npx wrangler dev --local --ip 127.0.0.1 --port 8789 --local-protocol https --persist-to "$STATE"
+# In a second terminal, use the exact STATE path above:
+npx tsx tests/http/check-native-forms.ts "$STATE" 8789
+# Stop Wrangler, then remove only that disposable STATE directory.
+```
+
+Chromium maps the canonical hostname to loopback (including its port), disables proxies,
+and blocks external requests. The test disables JavaScript and clicks actual rendered forms:
+login, signup completion using a local seeded verification proof, credential issuance/revocation,
+repository-name validation and sign-out. Positive requests never inject an Origin header.
+A negative control serves the real login document with the old policy and proves `Origin: null`
+receives 403. Explicit missing/null/foreign-Origin probes target loopback only. Auth callback
+navigation is intercepted locally; this is **not** Access OTP or hosted Git acceptance evidence.
