@@ -276,3 +276,52 @@ test("lost issuance acknowledgement leaves one record and replay cannot reveal i
     await f.dispose();
   }
 });
+
+test("concurrent hourly contenders charge slot 20 once; revocation and replay do not refund it", async () => {
+  const f = await fixture();
+  try {
+    await f.db
+      .prepare(
+        "INSERT INTO quota_windows(kind,scope,hour,used) VALUES('credential','id-alice',?,19)",
+      )
+      .bind(Math.floor(now / HOUR))
+      .run();
+    const attempts = await Promise.all(
+      Array.from({ length: 8 }, (_, i) => outcome(f.service.issue("id-alice", `hour-race-${i}`))),
+    );
+    assert.equal(attempts.filter((r) => r === "ok").length, 1);
+    assert.equal(
+      attempts.filter((r) => r !== "ok" && "reason" in r && r.reason === "credential_rate").length,
+      7,
+    );
+    const list = await run(f.service.list("id-alice"));
+    assert.equal(list.length, 1);
+    const key = `hour-race-${attempts.indexOf("ok")}`;
+    await run(f.service.revoke("id-alice", list[0].id));
+    const replays = await Promise.all(
+      Array.from({ length: 8 }, () => run(f.service.issue("id-alice", key))),
+    );
+    assert.ok(
+      replays.every((r) => !r.created && !("secret" in r) && r.credential.id === list[0].id),
+    );
+    const denied = await outcome(f.service.issue("id-alice", "after-revocation"));
+    assert.ok(denied !== "ok" && "reason" in denied && denied.reason === "credential_rate");
+    assert.equal(
+      await f.count(
+        "SELECT used AS count FROM quota_windows WHERE kind='credential' AND scope='id-alice'",
+      ),
+      20,
+    );
+    assert.equal(await f.count("SELECT count(*) AS count FROM tokens WHERE user_id='id-alice'"), 1);
+    f.setTime((Math.floor(now / HOUR) + 1) * HOUR);
+    assert.equal((await run(f.service.issue("id-alice", "after-revocation"))).created, true);
+    assert.equal(
+      await f.count(
+        "SELECT sum(used) AS count FROM quota_windows WHERE kind='credential' AND scope='id-alice'",
+      ),
+      21,
+    );
+  } finally {
+    await f.dispose();
+  }
+});
