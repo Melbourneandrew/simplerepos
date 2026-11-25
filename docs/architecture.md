@@ -1,4 +1,4 @@
-# System design — work in progress
+# System design
 
 ## Product boundary
 
@@ -12,9 +12,9 @@ Next.js renders every route dynamically through OpenNext on Cloudflare Workers. 
 
 Artifacts stores Git objects and refs. D1 stores accounts, immutable Access subject mappings, unique normalized usernames, repository metadata, visibility, provisioning status, hashed application sessions, and hashed Git personal tokens. Repo-scoped Artifacts tokens are never returned to clients. SQL queries enforce visibility before retrieving Git content.
 
-The existing Drizzle repository store supports permission-filtered lookups, but it is not connected to preview pages. Sample data is isolated in `modules/repositories/data/fixtures.ts`; preview mutations use HTTP-only cookies and must not be repurposed for authentication.
+Browser pages and mutations use primary D1 authorization and live read/creation/credential services. Preview fixtures have been removed. A Worker wrapper enforces canonical HTTPS origin and private/no-store application responses before OpenNext; public guidance has explicit public caching.
 
-## Proposed request flow
+## Implemented request flow
 
 1. `GET /login` navigates to an Access-protected `/auth/callback`. Verify issuer, audience, expiry, signature, and human identity claims using Cloudflare's JWKS. Use the stable subject, not email, as the identity key.
 2. Issue an opaque application session, store only its hash in D1, and set an HttpOnly, Secure, SameSite=Lax cookie. This session lets the app enforce private repository permissions without putting public paths behind Access.
@@ -25,14 +25,11 @@ The existing Drizzle repository store supports permission-filtered lookups, but 
 7. Mint a short-lived read/write Artifacts token after authorization, use the exact remote returned by Artifacts, replace client Authorization and cookies, and stream the request and response. Do not forward upstream redirects or cache private responses. Preserve Git protocol and content negotiation headers. Never buffer pack files in memory.
 8. List branches using smart-HTTP ref advertisement if the binding does not expose refs. `modules/git/protocol.ts` parses length-prefixed packets by byte length, including UTF-8 branch names.
 
-## Before live use
+## Release boundary
 
-- Implement callback, session expiry/rotation/logout, account onboarding, and revocable scoped application Git tokens.
-- Connect Effect live layers to Drizzle and Artifacts; keep browser fixtures out of live behavior.
-- Add same-origin/CSRF controls to mutations; rely on verified identity for every permission check.
-- Enforce quotas and bounded source/README reads, paginate history, and handle binary files, symlinks, submodules, empty repositories, unusual refs, and missing paths.
-- Run real integration checks: push, clone, fetch, private denial, cross-account denial, token expiry/revocation, and visibility changes.
-- Confirm end-user Access eligibility and Cloudflare pricing against the intended public signup model.
+Account/session lifecycle, same-origin mutation controls, quotas, immutable bounded reads and streaming Git exchange are implemented. Git tokens are owner-wide application credentials, not per-repository user tokens; only internal provider tokens are repository-scoped. Sessions expire on a fixed seven-day deadline, without sliding renewal.
+
+See [release handoff](release-handoff.md) for the no-route first deployment, configured resources, source/version evidence and separate activation gate. Real hosted uninvited OTP, owner/non-owner privacy, Git operations, credential expiry/revocation and provider allocation/isolation remain required. Local seeded sessions are not evidence of hosted OTP. Account subscriptions have user-verified dashboard evidence; finite seat capacity and existing account-wide occupants are separate considerations. No billing changes or public-source distribution are part of this release.
 
 ## Primary references
 

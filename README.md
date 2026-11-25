@@ -10,22 +10,13 @@ Use `npm ci`, not `npm install`, for a checkout. The lockfile fixes resolved dep
 
 This is one private ESM TypeScript application, not a monorepo. `src/app/` stays thin; feature-owned `src/modules/` contains Effect v4 services, typed errors, validation and external adapters. Live and test layers share contracts. Next redirects/not-found control flow stays outside Effect recovery. Drizzle owns schema/migrations. No tenant CI or new infrastructure is part of setup.
 
-## UI prototype
+## Live application integration
 
-```sh
-npm ci
-npm run dev
-```
+The directory, account, verified-proof signup, private-default repository creation, repository browser, safe README rendering, branches, history and raw downloads use the primary-session/domain services. Preview fixtures and cookie-backed sample repositories have been removed. Missing dependencies produce explicit unavailable states, never sample identities.
 
-Open [the repository preview](http://localhost:3000/andrew/simplerepos) or [the repository list](http://localhost:3000).
+Application pages are dynamically server-rendered. Interaction uses server actions, native forms, links and native details elements. The compact shared shell includes combined About/system-design content. Public `/llms.txt`, `/skill.md` and `/SKILL.md` serve identical static guidance. Open Graph/Twitter use Andrew's exact approved PNG; functional links remain on the initial first-party host.
 
-The prototype is intentionally **sample data only**. Browsing, search, branch navigation, commit metadata, raw file views, username setup, and repository creation forms work. Preview repositories are stored in an HTTP-only cookie for one day. Branches share sample contents. Private badges are design examples, not an access control boundary. These preview views are not connected to the live identity/repository services. Clone examples use `git.example.com` and do not work yet.
-
-All routes are dynamically server-rendered. Application interaction uses server actions, native forms, links, and native details elements. The UI uses shadcn components, a GitHub-style system font stack, and a restrained dark layout inspired by macrogrants.com.
-
-## Backend integration progress
-
-Primary-D1 persistence, browser identity and the repository backend have isolated tests. [Persistence boundaries](docs/persistence.md), [browser identity](docs/auth.md) and [repository storage/reads](docs/repositories.md) describe their contracts and recovery. Repository provisioning, permission-filtered directories and immutable content/raw/history reads are implemented; the preview views are not yet wired to them. [Git HTTP policy](docs/git-policy.md), [streaming exchange](docs/git-exchange.md), and [durable first-push initialization](docs/git-initialization.md) are implemented and wired to Smart HTTP routes. Native Git clone/fetch/push is tested through the adapter with primary local D1 and disposable Git storage. Live UI wiring, Access/resources and hosted verification remain unfinished. Backend test success is not a ready Git host.
+[Persistence](docs/persistence.md), [browser identity](docs/auth.md), [repository reads](docs/repositories.md), [Git policy](docs/git-policy.md), [streaming exchange](docs/git-exchange.md) and [first-push initialization](docs/git-initialization.md) describe implemented contracts. Native Git integration uses local primary D1 and disposable Git storage. See the [release handoff](docs/release-handoff.md) for local Worker HTTP checks, the immutable release procedure and remaining hosted gates. Local verification is not hosted readiness.
 
 ## Stack and layout
 
@@ -76,30 +67,25 @@ npm run build:worker
 
 ## Cloudflare deployment setup
 
-The Worker build is validated, but no production infrastructure is provisioned by this prototype.
+Follow the reviewed [release handoff](docs/release-handoff.md), not a generic deploy command. The checked-in account, D1 database, Artifacts namespace and callback-only Access app are the approved first-party resources. Migrations 0000–0003 have been applied with a Wrangler-compatible ledger; check it rather than replaying SQL manually.
 
-1. Create a D1 database named `simplerepos`; replace the placeholder database ID in `wrangler.jsonc`.
-2. Create an Artifacts namespace named `simplerepos` in your Cloudflare account. Artifacts requires the Workers Paid plan.
-3. Apply Drizzle-generated migrations with `npx wrangler d1 migrations apply DB --remote`.
-4. Configure Cloudflare Access for `/auth/callback`, with the approved invitation-free verified-email OTP Allow policy. Set `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` for JWT validation. Do not put the entire hostname behind Access: that would block public repositories and ordinary Git clients.
-5. Finish the live UI integrations and hosted checks described in [the architecture](docs/architecture.md) before treating this as a live Git hosting service.
-6. Build and deploy with `npm run deploy` after the live integration is ready.
+The checked-in configuration stages without routes, workers.dev or preview URLs. The custom Worker entry enforces the canonical origin before Next or assets. Initial upload and hostname activation are separate operations. Andrew uses his existing locally authenticated Wrangler session; no OAuth token transfer is needed. Active Workers Paid and Zero Trust Teams Free Base were independently confirmed by the user from the matching account's Billing > Subscriptions dashboard. Effective Access capacity, finite-capacity acceptance and real uninvited OTP signup remain separate readiness checks; no upgrades are authorized.
 
 ### Local configuration versus production
 
-The checked-in D1 UUID is an explicit placeholder and the empty Access vars do not configure live login. Local D1 commands are emulated; `npm run dev` is the sample-data Next preview. `npm run preview` builds and runs the Worker runtime, but neither local preview proves production Access or Artifacts eligibility. Do not enable remote bindings merely to make local checks pass.
+Use the local Worker instructions in the handoff for actual runtime/binding checks. Local D1 is emulated; neither `npm run dev` nor Worker preview proves hosted Access or Artifacts behavior. Do not enable remote bindings merely to make local checks pass.
 
 Next loads root `.env*` files; Wrangler loads local `.dev.vars*` or supported environment files. Both families are ignored, with only explicit sanitized `.example` files eligible for tracking. Do not place credentials in `NEXT_PUBLIC_*`, which Next embeds in browser bundles. Keep local variables separate from each production environment; `.dev.vars` is not a production secret store. Configure production bindings/non-secret vars in the authorized destination, and store any required production secrets through Cloudflare's secret mechanism or the platform secret store. Never put secrets in source, remote URLs, logs or generated declarations.
 
-Remote migrations (`npx wrangler d1 migrations apply DB --remote`) and `npm run deploy` are explicit operational actions only after target-account/resource verification and approval. They are not part of install or local checks. The first-party canonical origin is `https://simplerepos.melbourneandrew.com`; this setup PR does not provision or attach it. Keep the source private: no public-source deployment button is available until Andrew separately approves its distribution.
+Remote migrations and deployment are explicit operational actions after target-account verification. They are never part of install or local checks. The first-party canonical origin remains `https://simplerepos.melbourneandrew.com`. Keep the source private; public distribution and dedicated-domain cutover require separate approval.
 
-Open signup is intended: the callback-only Access application uses email One-time PIN with an **Allow / Include Login Methods: One-time PIN** policy, not Bypass, an invitation list or account membership. Verify actual plan, seats/usage, public-signup eligibility and Workers Paid/Artifacts entitlement before activation; escalate billing changes to Andrew. Test an uninvited first-time email identity. Application authentication, ownership and quotas remain required; this setup does not implement those live features.
+Open signup uses callback-only Access email OTP with an Allow/Include Login Methods policy, not invitations, account membership or Bypass. Public pages, guidance and Git remain outside Access. Hosted owner/non-owner, OTP and provider checks must pass before readiness is declared.
 
 ### Reviewed design source
 
-Preserve the [reviewed src-only design patch](https://factory.8090.ai/project/03b7c559-b811-4354-8130-94e0a3fc496b/knowledge-base/361908dc-0efd-406b-a2fa-53a0e25b4f86) against `04b879b` and the [chronological design requests](https://factory.8090.ai/project/03b7c559-b811-4354-8130-94e0a3fc496b/knowledge-base/3e50a44d-b263-430c-a90c-5f2456a878d0). The patch includes About/Account, compact shared navigation, owner/name rows and the full-height footer. It is not applied by this setup milestone; replace its preview behavior when integrating live services, not its approved layout.
+Preserve the [reviewed src-only design patch](https://factory.8090.ai/project/03b7c559-b811-4354-8130-94e0a3fc496b/knowledge-base/361908dc-0efd-406b-a2fa-53a0e25b4f86) against `04b879b` and the [chronological design requests](https://factory.8090.ai/project/03b7c559-b811-4354-8130-94e0a3fc496b/knowledge-base/3e50a44d-b263-430c-a90c-5f2456a878d0). The patch includes About/Account, compact shared navigation, owner/name rows and the full-height footer. The integrated application preserves the approved compact layout while replacing preview behavior with live services.
 
-Durable setup decisions are recorded in [Deployment and Readiness](https://factory.8090.ai/project/03b7c559-b811-4354-8130-94e0a3fc496b/blueprints/f6a98006-b6fe-422a-adb5-3f84f8c550d4) and [Browser Application and Server Rendering](https://factory.8090.ai/project/03b7c559-b811-4354-8130-94e0a3fc496b/blueprints/9bc8d2da-a3b5-4b7d-93ee-e36aafcee50a). This repository remains a prototype until the separate live work orders and hosted checks are complete.
+Durable setup decisions are recorded in [Deployment and Readiness](https://factory.8090.ai/project/03b7c559-b811-4354-8130-94e0a3fc496b/blueprints/f6a98006-b6fe-422a-adb5-3f84f8c550d4) and [Browser Application and Server Rendering](https://factory.8090.ai/project/03b7c559-b811-4354-8130-94e0a3fc496b/blueprints/9bc8d2da-a3b5-4b7d-93ee-e36aafcee50a). Implementation and local verification are separate from staging, hostname activation and hosted readiness.
 
 ## Agent references
 
