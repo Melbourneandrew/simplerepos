@@ -1,47 +1,63 @@
-import { Shell } from "@/modules/layout/shell";
-import { createPreviewAccount } from "@/modules/repositories/server/actions";
-import { Button } from "@/modules/shared/ui/button";
-import { Input } from "@/modules/shared/ui/input";
-import { Label } from "@/modules/shared/ui/label";
-export const metadata = { title: "Choose your username" };
+import { Effect } from "effect";
+import { redirect } from "next/navigation";
+import { CanonicalName } from "@/modules/account/interactive";
+import { browserContext } from "@/modules/layout/server";
+import { Shell, Unavailable } from "@/modules/layout/shell";
 export default async function Signup({
   searchParams,
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
+  const context = await browserContext().catch(() => undefined);
+  if (!context)
+    return (
+      <Shell>
+        <Unavailable retry="/signup" />
+      </Shell>
+    );
+  if (context.viewer) redirect("/account");
+  const proof = await Effect.runPromise(
+    context.auth.proof(context.proof).pipe(
+      Effect.match({
+        onSuccess: () => "valid" as const,
+        onFailure: (error) =>
+          ["expired", "intent", "request"].includes(error.reason)
+            ? ("expired" as const)
+            : ("unavailable" as const),
+      }),
+    ),
+  );
+  if (proof === "unavailable")
+    return (
+      <Shell>
+        <Unavailable retry="/signup" />
+      </Shell>
+    );
+  if (proof === "expired") redirect("/login?error=expired");
   const { error } = await searchParams;
+  const messages: Record<string, string> = {
+    username: "Use 3–39 letters or digits, with hyphens only inside the name.",
+    reserved: "This username is reserved. Choose another.",
+    conflict: "That username is taken. Choose another.",
+    account_rate:
+      "This installation admits at most 100 new accounts per UTC hour. Retry after the next UTC hour; sign in again if verification expires.",
+  };
   return (
     <Shell>
-      <div className="narrow-form">
-        <p className="eyebrow">MAKE YOURSELF AT HOME</p>
-        <h1>What should we call you?</h1>
-        <p className="subheading">Your username is the home for your repositories.</p>
-        <form action={createPreviewAccount}>
-          {error ? (
-            <p className="form-error" role="alert">
-              Choose 1–39 lowercase letters, numbers, or hyphens, starting and ending with a letter
-              or number. Reserved names are unavailable.
-            </p>
-          ) : null}
-          <div className="field">
-            <Label htmlFor="username">Username</Label>
-            <Input
-              id="username"
-              name="username"
-              required
-              maxLength={39}
-              placeholder="your-name…"
-              autoComplete="username"
-              spellCheck={false}
-            />
-            <p className="field-note">Your repositories will live at /your-name/repository.</p>
-          </div>
-          <p className="notice">Preview setup only. No account or identity is created.</p>
-          <Button type="submit" className="light-button">
-            Choose username
-          </Button>
+      <section className="narrow-form">
+        <h1>Choose your username</h1>
+        <p>Your username is permanent and identifies your repository addresses.</p>
+        {error ? (
+          <p role="alert">{messages[error] ?? "Setup could not be completed. Try again."}</p>
+        ) : null}
+        <form action="/auth/complete" method="post">
+          <label htmlFor="username">Username</label>
+          <CanonicalName name="username" minLength={3} maxLength={39} />
+          <button className="live-button" type="submit">
+            Create account
+          </button>
         </form>
-      </div>
+      </section>
     </Shell>
   );
 }

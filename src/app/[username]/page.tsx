@@ -1,21 +1,18 @@
-import { notFound } from "next/navigation";
-import { Shell } from "@/modules/layout/shell";
-import { RepoList } from "@/modules/repositories/components/repo-list";
-import { repositories, viewer } from "@/modules/repositories/server/queries";
+import { Directory } from "@/modules/repositories/components/directory";
 export default async function Profile({
   params,
   searchParams,
 }: {
   params: Promise<{ username: string }>;
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; cursor?: string }>;
 }) {
   const { username } = await params;
-  const { q = "" } = await searchParams;
-  const repos = (await repositories()).filter((r) => r.owner === username);
-  if (!repos.length && username !== (await viewer())) notFound();
+  const q = await searchParams;
   return (
-    <Shell active={username === (await viewer()) ? "yours" : undefined}>
-      <RepoList repos={repos.filter((r) => r.name.includes(q))} username={username} query={q} />
-    </Shell>
+    <Directory
+      owner={username}
+      query={typeof q.q === "string" ? q.q : ""}
+      cursor={typeof q.cursor === "string" ? q.cursor : undefined}
+    />
   );
 }
