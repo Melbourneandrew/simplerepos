@@ -60,6 +60,10 @@ const summary = (repository: RepositoryMetadata, viewerId?: string) => ({
   defaultBranch: repository.defaultBranch,
   isOwner: repository.ownerId === viewerId,
 });
+type Snapshot = {
+  repository: ReturnType<typeof summary>;
+  branches: { name: string; hash: string }[];
+} & ({ kind: "empty" } | { kind: "resolved"; revision: string; selectedBranch: string | null });
 const contentFailure = (error: ArtifactError) =>
   new ContentError({
     reason: ["oversized", "unsupported", "timeout", "budget"].includes(error.reason)
@@ -149,6 +153,66 @@ export function makeRepositoryReads(
     );
     return { repository: summary(repository, request.viewerId), revision, result };
   });
+  // One authorization/default-branch boundary for resolution and content browsing.
+  // The callback decides whether to verify just the commit or also read its content.
+  const withSnapshot = Effect.fn("RepositoryReads.withSnapshot")(function* <A>(
+    request: ReadRequest,
+    selection: RevisionSelection,
+    use: (
+      repo: ArtifactsRepo,
+      call: ReadCall,
+      snapshot: Snapshot,
+    ) => Effect.Effect<A, ContentError | RepositoryError>,
+  ) {
+    const budget = freshBudget();
+    const repository = yield* authorize(request, budget);
+    const selected = yield* Schema.decodeUnknownEffect(Selection)(selection).pipe(
+      Effect.mapError(() => new RepositoryError({ reason: "request" })),
+    );
+    let revision = selected.kind === "commit" ? selected.hash : undefined;
+    return yield* scoped(repository, budget, (repo, remote, budget, call) =>
+      Effect.gen(function* () {
+        const branches = yield* discoverBranches(repo, remote, budget, options.fetcher);
+        if (selected.kind !== "commit") {
+          const branch = selected.kind === "branch" ? selected.name : repository.defaultBranch;
+          if (branch === null) {
+            if (branches.length > 0) return yield* new RepositoryError({ reason: "initializing" });
+            return yield* use(repo, call, {
+              kind: "empty",
+              repository: summary(repository, request.viewerId),
+              branches,
+            });
+          }
+          revision = branches.find((ref) => ref.name === branch)?.hash;
+          if (!revision)
+            return yield* new RepositoryError({
+              reason: selected.kind === "default" ? "default_missing" : "revision_missing",
+            });
+        }
+        if (!revision) return yield* new RepositoryError({ reason: "revision_missing" });
+        return yield* use(repo, call, {
+          kind: "resolved",
+          repository: summary(repository, request.viewerId),
+          branches,
+          revision,
+          selectedBranch:
+            selected.kind === "commit"
+              ? null
+              : selected.kind === "branch"
+                ? selected.name
+                : repository.defaultBranch,
+        });
+      }),
+    ).pipe(
+      Effect.mapError((error) => {
+        if (error instanceof RepositoryError) return error;
+        const failure = error instanceof ContentError ? error : contentFailure(error);
+        return revision
+          ? new SnapshotError({ reason: failure.reason, revision, limit: failure.limit })
+          : failure;
+      }),
+    );
+  });
   return {
     directory: Effect.fn("RepositoryReads.directory")(function* (
       scope: DirectoryScope,
@@ -179,65 +243,28 @@ export function makeRepositoryReads(
       );
       return { repository: summary(repository, request.viewerId), branches };
     }),
-    browse: Effect.fn("RepositoryReads.browse")(function* (
+    resolve: (request: ReadRequest, selection: RevisionSelection = { kind: "default" }) =>
+      withSnapshot(request, selection, (repo, call, snapshot) =>
+        Effect.gen(function* () {
+          if (snapshot.kind === "resolved") yield* readCommitDetails(repo, call, snapshot.revision);
+          return snapshot;
+        }),
+      ),
+    browse: (
       request: ReadRequest,
       selection: RevisionSelection = { kind: "default" },
       path: readonly string[] = [],
-    ) {
-      const budget = freshBudget();
-      const repository = yield* authorize(request, budget);
-      const selected = yield* Schema.decodeUnknownEffect(Selection)(selection).pipe(
-        Effect.mapError(() => new RepositoryError({ reason: "request" })),
-      );
-      let revision = selected.kind === "commit" ? selected.hash : undefined;
-      return yield* scoped(repository, budget, (repo, remote, budget, call) =>
+    ) =>
+      withSnapshot(request, selection, (repo, call, snapshot) =>
         Effect.gen(function* () {
-          const branches = yield* discoverBranches(repo, remote, budget, options.fetcher);
-          if (selected.kind !== "commit") {
-            const branch = selected.kind === "branch" ? selected.name : repository.defaultBranch;
-            if (branch === null) {
-              if (branches.length > 0)
-                return yield* new RepositoryError({ reason: "initializing" });
-              if (path.length > 0)
-                return yield* new RepositoryError({ reason: "revision_missing" });
-              return {
-                kind: "empty" as const,
-                repository: summary(repository, request.viewerId),
-                branches,
-              };
-            }
-            revision = branches.find((ref) => ref.name === branch)?.hash;
-            if (!revision)
-              return yield* new RepositoryError({
-                reason: selected.kind === "default" ? "default_missing" : "revision_missing",
-              });
+          if (snapshot.kind === "empty") {
+            if (path.length > 0) return yield* new RepositoryError({ reason: "revision_missing" });
+            return snapshot;
           }
-          if (!revision) return yield* new RepositoryError({ reason: "revision_missing" });
-          const content = yield* readContent(repo, call, revision, path);
-          return {
-            kind: "content" as const,
-            repository: summary(repository, request.viewerId),
-            branches,
-            revision,
-            selectedBranch:
-              selected.kind === "commit"
-                ? null
-                : selected.kind === "branch"
-                  ? selected.name
-                  : repository.defaultBranch,
-            ...content,
-          };
+          const content = yield* readContent(repo, call, snapshot.revision, path);
+          return { ...snapshot, kind: "content" as const, ...content };
         }),
-      ).pipe(
-        Effect.mapError((error) => {
-          if (error instanceof RepositoryError) return error;
-          const failure = error instanceof ContentError ? error : contentFailure(error);
-          return revision
-            ? new SnapshotError({ reason: failure.reason, revision, limit: failure.limit })
-            : failure;
-        }),
-      );
-    }),
+      ),
     raw: (request: ReadRequest, hash: string, path: readonly string[]) =>
       pinned(request, hash, (repo, call) => readRaw(repo, call, hash, path)),
     commit: (request: ReadRequest, hash: string) =>
