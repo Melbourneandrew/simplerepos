@@ -195,8 +195,8 @@ export async function RepositoryPage({ params, searchParams }: Props) {
             <h2>A fresh start.</h2>
             <p>This repository is ready for its first commit.</p>
             <Clone remote={remote} />
-            <h3>Push an existing repository</h3>
-            <pre>{`git remote add origin ${remote}\ngit push -u origin main`}</pre>
+            <h3>Push your first commit</h3>
+            <pre>{`git init\ngit add .\ngit commit -m "Initial commit"\ngit branch -M main\ngit remote add origin ${remote}\ngit push -u origin main`}</pre>
           </section>
         </Frame>
       </Shell>
@@ -284,15 +284,31 @@ export async function RepositoryPage({ params, searchParams }: Props) {
               {data.selectedBranch ?? revision.slice(0, 7)}
               <ChevronDown size={13} />
             </summary>
-            <div className="popover">
+            <div
+              className="popover"
+              style={{
+                maxHeight: "min(60vh, 420px)",
+                maxWidth: "min(80vw, 420px)",
+                overflow: "auto",
+              }}
+            >
               <p>Switch branches</p>
-              <Branches
-                branches={data.branches}
-                selected={data.selectedBranch}
-                base={base}
-                section={section}
-                path={path}
-              />
+              {data.branches.map((branch) => (
+                <Link
+                  key={branch.name}
+                  className={branch.name === data.selectedBranch ? "current" : undefined}
+                  href={browserUrl(
+                    base,
+                    section === "commits" ? "commits" : "tree",
+                    path,
+                    undefined,
+                    { branch: branch.name },
+                  )}
+                >
+                  <GitBranch size={14} />
+                  {branch.name}
+                </Link>
+              ))}
             </div>
           </details>
           <Link className="branch-count" href={browserUrl(base, "branches", path, revision)}>
