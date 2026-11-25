@@ -19,7 +19,10 @@ export function canonicalRequest(request: Request, canonicalOrigin: string): boo
 export function protectResponse(response: Response, path: string): Response {
   const headers = new Headers(response.headers);
   headers.set("x-content-type-options", "nosniff");
-  headers.set("referrer-policy", "no-referrer");
+  // Native form POSTs need the document's same-origin policy to retain Origin.
+  // Keep callback redirects/raw data private, and never send referrers off-site.
+  const isHtml = headers.get("content-type")?.split(";")[0].trim().toLowerCase() === "text/html";
+  headers.set("referrer-policy", isHtml ? "same-origin" : "no-referrer");
   if (
     !path.startsWith("/_next/static/") &&
     !["/llms.txt", "/skill.md", "/SKILL.md"].includes(path)
