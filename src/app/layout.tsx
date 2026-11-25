@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 export const metadata: Metadata = {
-  title: { default: "SimpleRepos — a home for your code", template: "%s · SimpleRepos" },
+  title: { default: "Simple Repos", template: "%s · Simple Repos" },
   description: "Simple Git repository hosting. Code, branches, commits, and nothing extra.",
   robots: { index: false, follow: false },
 };

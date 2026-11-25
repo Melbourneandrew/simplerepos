@@ -1,50 +1,58 @@
 import Link from "next/link";
-import { viewer } from "@/modules/repositories/server/queries";
+import { browserContext } from "./server";
 export async function Shell({
   children,
-  home = false,
   active,
 }: {
   children: React.ReactNode;
   home?: boolean;
   active?: "all" | "yours";
 }) {
-  const user = await viewer();
+  const identity = await browserContext()
+    .then((c) => ({ user: c.viewer, failed: false }))
+    .catch(() => ({ user: undefined, failed: true }));
   return (
     <div className="page">
       <a href="#main" className="skip-link">
         Skip to content
       </a>
-      {home ? (
-        <header className="masthead">
-          <Link className="wordmark" href="/">
-            simplerepos<span className="wordmark-dot">.</span>
+      <header className="compact-header">
+        <Link className="wordmark" href="/">
+          Simple Repos
+        </Link>
+        <nav className="topnav" aria-label="Main navigation">
+          <Link href="/" aria-current={active === "all" ? "page" : undefined}>
+            All Repositories
           </Link>
-          <div className="masthead-note">simple file repository host</div>
-        </header>
-      ) : null}
-      <nav className="topnav" aria-label="Main navigation">
-        <Link
-          className={active === "all" ? "active-nav" : undefined}
-          aria-current={active === "all" ? "page" : undefined}
-          href="/"
-        >
-          All Repositories
-        </Link>
-        <Link
-          className={active === "yours" ? "active-nav" : undefined}
-          aria-current={active === "yours" ? "page" : undefined}
-          href={`/${user}`}
-        >
-          Your Repositories
-        </Link>
-      </nav>
-      <main id="main">{children}</main>
+          <Link href="/?scope=mine" aria-current={active === "yours" ? "page" : undefined}>
+            Your Repositories
+          </Link>
+          <Link href={identity.user ? "/account" : "/login"}>
+            {identity.user ? "Account" : "Sign in"}
+          </Link>
+        </nav>
+      </header>
+      <main id="main">
+        {identity.failed ? (
+          <p className="notice" role="status">
+            Account services are temporarily unavailable. No private data is shown.
+          </p>
+        ) : null}
+        {children}
+      </main>
       <footer>
-        <Link href="/">simplerepos</Link>
-        <span>Just Git. Just yours.</span>
-        <Link href="/design">Under the hood</Link>
+        <Link href="/">Simple Repos</Link>
+        <Link href="/about">About</Link>
       </footer>
     </div>
+  );
+}
+export function Unavailable({ retry = "/" }: { retry?: string }) {
+  return (
+    <section className="empty-state">
+      <h1>Temporarily unavailable</h1>
+      <p>We couldn’t load this view. Nothing has been treated as an empty result.</p>
+      <Link href={retry}>Try again</Link>
+    </section>
   );
 }

@@ -1,94 +1,59 @@
-import { Globe, LockKeyhole } from "lucide-react";
-import Link from "next/link";
-import { Shell } from "@/modules/layout/shell";
-import { createPreviewRepository } from "@/modules/repositories/server/actions";
-import { viewer } from "@/modules/repositories/server/queries";
-import { Button } from "@/modules/shared/ui/button";
-import { Input } from "@/modules/shared/ui/input";
-import { Label } from "@/modules/shared/ui/label";
-export const metadata = { title: "New repository" };
-const errors: Record<string, string> = {
-  name: "Use 1–39 lowercase letters, numbers, or hyphens. Start and end with a letter or number. Choose a non-reserved name.",
-  exists: "You already have a repository with that name. Choose another.",
-  limit: "This preview supports six new repositories per browser session.",
-};
-export default async function New({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const [{ error }, user] = await Promise.all([searchParams, viewer()]);
+import { Effect } from "effect";
+import { redirect } from "next/navigation";
+import { CreateForm } from "@/modules/account/interactive";
+import { randomToken } from "@/modules/auth/server/security";
+import { browserContext } from "@/modules/layout/server";
+import { Shell, Unavailable } from "@/modules/layout/shell";
+export default async function New() {
+  const context = await browserContext().catch(() => undefined);
+  if (!context)
+    return (
+      <Shell>
+        <Unavailable retry="/new" />
+      </Shell>
+    );
+  if (!context.viewer) redirect("/login");
+  const pending = await Effect.runPromise(
+    context.metadata.pending(context.viewer.id).pipe(Effect.option),
+  );
   return (
     <Shell>
-      <div className="narrow-form">
-        <p className="eyebrow">SOMETHING NEW</p>
+      <section className="narrow-form">
         <h1>Create a repository</h1>
-        <p className="subheading">Every good project starts somewhere.</p>
-        <form action={createPreviewRepository}>
-          {error ? (
-            <p role="alert" className="form-error">
-              {errors[error] || "Please try again."}
-            </p>
-          ) : null}
-          <div className="field">
-            <Label htmlFor="name">
-              Repository name <span className="required">*</span>
-            </Label>
-            <div className="owner-input">
-              <span>{user} /</span>
-              <Input
-                id="name"
-                name="name"
-                placeholder="my-next-idea…"
-                required
-                pattern="[a-z0-9][a-z0-9-]{0,38}"
-                maxLength={39}
-                autoComplete="off"
-                spellCheck={false}
-              />
-            </div>
-            <p className="field-note">
-              Short and memorable. Lowercase letters, numbers, and hyphens.
-            </p>
-          </div>
-          <div className="field">
-            <Label htmlFor="description">
-              Description <span className="muted">(optional)</span>
-            </Label>
-            <Input
-              id="description"
-              name="description"
-              maxLength={180}
-              placeholder="A little about what you’re building…"
-              autoComplete="off"
-            />
-          </div>
-          <fieldset className="visibility-options">
-            <legend>Visibility</legend>
-            <label>
-              <input type="radio" name="visibility" value="public" />
-              <Globe size={18} />
-              <span>
-                <strong>Public</strong>
-                <small>Anyone can see and clone this repository.</small>
-              </span>
-            </label>
-            <label>
-              <input type="radio" name="visibility" value="private" defaultChecked />
-              <LockKeyhole size={18} />
-              <span>
-                <strong>Private</strong>
-                <small>Only you can see and access this repository.</small>
-              </span>
-            </label>
-          </fieldset>
-          <p className="notice">
-            This creates a preview repository in this browser. Live storage comes next.
+        <CreateForm owner={context.viewer.username} requestKey={randomToken()} />
+        <p className="field-note">
+          Limits: 10 reservations per account, 100 per installation, and five new repositories per
+          account per UTC hour. Incomplete creations count until storage absence is confirmed.
+        </p>
+        {pending._tag === "None" ? (
+          <p role="alert">
+            Incomplete creations could not be loaded. Retry before creating a duplicate.
           </p>
-          <div className="form-actions">
-            <Button type="submit" className="light-button">
-              Create repository
-            </Button>
-            <Link href="/">Cancel</Link>
-          </div>
-        </form>
-      </div>
+        ) : pending.value.length ? (
+          <section>
+            <h2>Incomplete creations</h2>
+            {pending.value.map((r) => (
+              <details key={r.id}>
+                <summary>
+                  {r.name} — {r.status}
+                </summary>
+                {r.requestKey ? (
+                  <CreateForm
+                    owner={context.viewer?.username ?? ""}
+                    requestKey={r.requestKey}
+                    initial={{
+                      name: r.name,
+                      description: r.description,
+                      visibility: r.visibility,
+                      requestKey: r.requestKey,
+                    }}
+                  />
+                ) : null}
+              </details>
+            ))}
+          </section>
+        ) : null}
+      </section>
     </Shell>
   );
 }

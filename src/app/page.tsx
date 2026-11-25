@@ -1,16 +1,15 @@
-import { Shell } from "@/modules/layout/shell";
-import { RepoList } from "@/modules/repositories/components/repo-list";
-import { repositories } from "@/modules/repositories/server/queries";
-export default async function Home({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const [{ q = "" }, repos] = await Promise.all([searchParams, repositories()]);
+import { Directory } from "@/modules/repositories/components/directory";
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; cursor?: string; scope?: string }>;
+}) {
+  const q = await searchParams;
   return (
-    <Shell home active="all">
-      <RepoList
-        repos={repos.filter((r) =>
-          `${r.name} ${r.description}`.toLowerCase().includes(q.toLowerCase()),
-        )}
-        query={q}
-      />
-    </Shell>
+    <Directory
+      query={typeof q.q === "string" ? q.q : ""}
+      cursor={typeof q.cursor === "string" ? q.cursor : undefined}
+      mine={q.scope === "mine"}
+    />
   );
 }

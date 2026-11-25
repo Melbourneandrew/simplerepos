@@ -4,9 +4,8 @@ export default function NotFound() {
   return (
     <Shell>
       <div className="empty-state">
-        <p className="eyebrow">404</p>
-        <h1>Nothing here, yet.</h1>
-        <p>This repository, branch, or file could not be found.</p>
+        <h1>Unavailable</h1>
+        <p>This page is unavailable or you do not have access.</p>
         <Link href="/">Back to repositories</Link>
       </div>
     </Shell>

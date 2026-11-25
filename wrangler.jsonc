@@ -7,6 +7,6 @@
   "compatibility_flags": ["nodejs_compat"],
   "assets": {"binding": "ASSETS", "directory": ".open-next/assets"},
   "artifacts": [{"binding": "ARTIFACTS", "namespace": "simplerepos"}],
-  "d1_databases": [{"binding": "DB", "database_name": "simplerepos", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "drizzle"}],
-  "vars": {"CANONICAL_ORIGIN": "https://simplerepos.melbourneandrew.com", "ACCESS_TEAM_DOMAIN": "black-meadow-61da.cloudflareaccess.com", "ACCESS_AUD": "", "ARTIFACTS_ACCOUNT_ID": "e257374af7c5cd7179f4b237dd28c5c7", "ARTIFACTS_NAMESPACE": "simplerepos"}
+  "d1_databases": [{"binding": "DB", "database_name": "simplerepos", "database_id": "73d5bbf9-0941-4af0-b427-fdfec7734567", "migrations_dir": "drizzle"}],
+  "vars": {"CANONICAL_ORIGIN": "https://simplerepos.melbourneandrew.com", "ACCESS_TEAM_DOMAIN": "black-meadow-61da.cloudflareaccess.com", "ACCESS_AUD": "df2d7f0bd8d9658fd7e82bcd602b567afeb0a79df4127f9e28f2b7964ba21c51", "ARTIFACTS_ACCOUNT_ID": "e257374af7c5cd7179f4b237dd28c5c7", "ARTIFACTS_NAMESPACE": "simplerepos"}
 }
