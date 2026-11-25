@@ -143,6 +143,7 @@ test("every read boundary denies unknown/private/pending before any Artifacts op
     for (const name of ["private", "unknown", "pending"]) {
       const request = { owner: "alice", name };
       const reads: Effect.Effect<unknown, { reason: string }>[] = [
+        f.service.resolve(request),
         f.service.browse(request),
         f.service.branches(request),
         f.service.raw(request, a, ["README.md"]),
@@ -284,6 +285,97 @@ test("shared call budget and stalled primary metadata cannot become successful c
     const before = f.calls.length;
     assert.equal(await reason(f.service.commit({ owner: "alice", name: "public" }, a)), "timeout");
     assert.equal(f.calls.length, before);
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("lightweight resolution verifies branch/default commits without reading an oversized root or README", async () => {
+  const f = await fixture();
+  try {
+    const request = { owner: "alice", name: "public" };
+    f.repo.readTree = async (hash) => {
+      f.calls.push(`tree:${hash}`);
+      return Array.from({ length: 1001 }, (_, i) => ({
+        name: `entry-${i}`,
+        type: "blob",
+        mode: "100644",
+        hash: blob,
+      }));
+    };
+    assert.equal(await reason(f.service.browse(request)), "oversized");
+    const find = f.metadata.findAuthorized;
+    let authorizations = 0;
+    f.metadata.findAuthorized = (...args) => {
+      authorizations++;
+      return find(...args);
+    };
+    for (const selection of [{ kind: "default" }, { kind: "branch", name: "main" }] as const) {
+      f.calls.length = 0;
+      authorizations = 0;
+      const snapshot = await run(f.service.resolve(request, selection));
+      assert.equal(authorizations, 1);
+      assert.equal(snapshot.kind, "resolved");
+      if (snapshot.kind !== "resolved") throw new Error("expected snapshot");
+      assert.equal(snapshot.revision, a);
+      assert.equal(snapshot.selectedBranch, "main");
+      assert.equal(snapshot.repository.name, "public");
+      assert.equal("artifactName" in snapshot.repository, false);
+      assert.equal(f.calls.filter((c) => c === "refs").length, 1);
+      assert.ok(f.calls.includes(`commit:${a}`));
+      assert.equal(
+        (await run(f.service.history(request, snapshot.revision))).result.commits.length,
+        1,
+      );
+      assert.equal(
+        f.calls.some((c) => /^(tree|blob):/.test(c)),
+        false,
+      );
+    }
+    f.repo.readTree = async () => {
+      throw new Error("unhealthy tree must not affect resolution");
+    };
+    f.repo.readBlob = async () => {
+      throw new Error("unhealthy README must not affect resolution");
+    };
+    assert.equal((await run(f.service.resolve(request))).kind, "resolved");
+  } finally {
+    await f.dispose();
+  }
+});
+test("resolution preserves missing default, explicit branch, empty and uncertain semantics without content reads", async () => {
+  const f = await fixture();
+  try {
+    const request = { owner: "alice", name: "public" };
+    f.refs([{ name: "other", hash: b }]);
+    assert.equal(await reason(f.service.resolve(request)), "default_missing");
+    assert.equal(
+      await reason(f.service.resolve(request, { kind: "branch", name: "missing" })),
+      "revision_missing",
+    );
+    const explicit = await run(f.service.resolve(request, { kind: "branch", name: "other" }));
+    assert.equal(explicit.kind, "resolved");
+    if (explicit.kind === "resolved") assert.equal(explicit.revision, b);
+    await f.db.prepare("UPDATE repos SET default_branch=NULL WHERE id='public'").run();
+    assert.equal(await reason(f.service.resolve(request)), "initializing");
+    f.refs([]);
+    assert.equal((await run(f.service.resolve(request))).kind, "empty");
+    assert.equal(
+      await reason(f.service.browse(request, { kind: "default" }, ["missing"])),
+      "revision_missing",
+    );
+    await f.db
+      .prepare(
+        "INSERT INTO repository_initializations(repo_id,operation_id,candidates,status,started_at) VALUES('public','operation','[]','uncertain',0)",
+      )
+      .run();
+    const before = f.calls.length;
+    assert.equal(await reason(f.service.resolve(request)), "initializing");
+    assert.equal(f.calls.length, before);
+    assert.equal(
+      f.calls.some((c) => /^(tree|blob):/.test(c)),
+      false,
+    );
   } finally {
     await f.dispose();
   }
