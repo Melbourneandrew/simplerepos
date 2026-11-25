@@ -1,6 +1,5 @@
 import { ChevronDown, GitBranch, GitCommitHorizontal } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { browserContext } from "@/modules/layout/server";
 import { Shell } from "@/modules/layout/shell";
 import { readOutcome } from "../browser/outcome";
@@ -19,6 +18,7 @@ type Props = {
 };
 
 import { authorTimestamp } from "../browser/urls";
+import { RepositoryHistory } from "./repository-history";
 import { Branches, Clone, Content, Frame, Notice } from "./repository-views";
 export async function RepositoryPage({ params, searchParams }: Props) {
   const { username, repo: name, view = [] } = await params;
@@ -136,9 +136,24 @@ export async function RepositoryPage({ params, searchParams }: Props) {
       </Shell>
     );
   }
-  const result = await readOutcome(
-    reads.browse(request, selection, section === "commits" ? [] : path),
-  );
+  if (section === "commits") {
+    return (
+      <Shell>
+        {
+          await RepositoryHistory({
+            reads,
+            request,
+            selection,
+            cursor,
+            base,
+            path,
+            canonicalOrigin,
+          })
+        }
+      </Shell>
+    );
+  }
+  const result = await readOutcome(reads.browse(request, selection, path));
   if (!result.ok) {
     const pinned = result.error.revision;
     const branches = ["default_missing", "revision_missing", "missing_path"].includes(
@@ -202,72 +217,24 @@ export async function RepositoryPage({ params, searchParams }: Props) {
       </Shell>
     );
   const { revision } = data;
-  let body: ReactNode;
-  if (section === "commits") {
-    const history = await readOutcome(reads.history(request, revision, cursor));
-    body = (
-      <>
-        <h2>First-parent history</h2>
-        <p className="muted">
-          50 commits per page · pinned at <code>{revision}</code>
-        </p>
-        {history.ok ? (
-          <>
-            <div className="bordered-list">
-              {history.value.result.commits.map((commit) => (
-                <div className="commit-row" key={commit.hash}>
-                  <GitCommitHorizontal size={16} />
-                  <div>
-                    <Link
-                      className="commit-message"
-                      href={browserUrl(base, "commit", path, commit.hash, { commit: commit.hash })}
-                    >
-                      {commit.message.split("\n")[0]}
-                    </Link>
-                    <p>
-                      {commit.author.name} · {authorTimestamp(commit.authoredAt)}
-                    </p>
-                  </div>
-                  <code className="hash">{commit.hash.slice(0, 7)}</code>
-                </div>
-              ))}
-            </div>
-            {history.value.result.next ? (
-              <Link
-                href={browserUrl(base, "commits", path, revision, {
-                  cursor: history.value.result.next,
-                })}
-              >
-                Older commits
-              </Link>
-            ) : (
-              <p className="muted">End of first-parent history.</p>
-            )}
-          </>
-        ) : (
-          <Notice error={history.error} retry={link(revision)} />
-        )}
-      </>
-    );
-  } else
-    body = (
-      <>
-        <div className="latest-commit">
-          <GitCommitHorizontal size={15} />
-          <Link href={browserUrl(base, "commit", path, revision, { commit: revision })}>
-            {data.commit.message.split("\n")[0]}
-          </Link>
-          <code className="latest-hash">{revision.slice(0, 7)}</code>
-        </div>
-        <Content
-          content={data.content}
-          base={base}
-          revision={revision}
-          path={path}
-          retry={link(revision)}
-        />
-      </>
-    );
+  const body = (
+    <>
+      <div className="latest-commit">
+        <GitCommitHorizontal size={15} />
+        <Link href={browserUrl(base, "commit", path, revision, { commit: revision })}>
+          {data.commit.message.split("\n")[0]}
+        </Link>
+        <code className="latest-hash">{revision.slice(0, 7)}</code>
+      </div>
+      <Content
+        content={data.content}
+        base={base}
+        revision={revision}
+        path={path}
+        retry={link(revision)}
+      />
+    </>
+  );
   return (
     <Shell>
       <Frame
@@ -297,13 +264,7 @@ export async function RepositoryPage({ params, searchParams }: Props) {
                 <Link
                   key={branch.name}
                   className={branch.name === data.selectedBranch ? "current" : undefined}
-                  href={browserUrl(
-                    base,
-                    section === "commits" ? "commits" : "tree",
-                    path,
-                    undefined,
-                    { branch: branch.name },
-                  )}
+                  href={browserUrl(base, "tree", path, undefined, { branch: branch.name })}
                 >
                   <GitBranch size={14} />
                   {branch.name}
