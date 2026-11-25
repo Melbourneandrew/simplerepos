@@ -1,8 +1,6 @@
 import { RepositoryPage } from "@/modules/repositories/components/repository-page";
 
-type Props = Parameters<typeof RepositoryPage>[0];
-export async function generateMetadata({ params }: Props) {
-  const { username, repo } = await params;
-  return { title: `${username}/${repo}` };
-}
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+export const metadata = { title: "Repository" };
 export default RepositoryPage;
