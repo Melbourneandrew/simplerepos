@@ -24,25 +24,23 @@ export function makeAccountCommands(
       try {
         const c = await authorized();
         return await Effect.runPromise(
-          c.credentials
-            .issue(c.viewer.id, formValue(data, "requestKey", 128))
-            .pipe(
-              Effect.match({
-                onFailure: (e) => ({
-                  error: errorMessage("reason" in e ? e.reason : "unavailable"),
-                }),
-                onSuccess: (r) =>
-                  r.created
-                    ? {
-                        secret: r.secret,
-                        message: "Copy this credential now. It will not be shown again.",
-                      }
-                    : {
-                        message:
-                          "This request already issued a credential. Its secret cannot be shown again; revoke it from Account and issue a new one.",
-                      },
+          c.credentials.issue(c.viewer.id, formValue(data, "requestKey", 128)).pipe(
+            Effect.match({
+              onFailure: (e) => ({
+                error: errorMessage("reason" in e ? e.reason : "unavailable"),
               }),
-            ),
+              onSuccess: (r) =>
+                r.created
+                  ? {
+                      secret: r.secret,
+                      message: "Copy this credential now. It will not be shown again.",
+                    }
+                  : {
+                      message:
+                        "This request already issued a credential. Its secret cannot be shown again; revoke it from Account and issue a new one.",
+                    },
+            }),
+          ),
         );
       } catch {
         return { error: "Unable to issue a credential. Sign in again or retry this same request." };

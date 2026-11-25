@@ -16,8 +16,24 @@ export default async function Signup({
       </Shell>
     );
   if (context.viewer) redirect("/account");
-  const valid = await Effect.runPromise(context.auth.proof(context.proof).pipe(Effect.isSuccess));
-  if (!valid) redirect("/login?error=expired");
+  const proof = await Effect.runPromise(
+    context.auth.proof(context.proof).pipe(
+      Effect.match({
+        onSuccess: () => "valid" as const,
+        onFailure: (error) =>
+          ["expired", "intent", "request"].includes(error.reason)
+            ? ("expired" as const)
+            : ("unavailable" as const),
+      }),
+    ),
+  );
+  if (proof === "unavailable")
+    return (
+      <Shell>
+        <Unavailable retry="/signup" />
+      </Shell>
+    );
+  if (proof === "expired") redirect("/login?error=expired");
   const { error } = await searchParams;
   const messages: Record<string, string> = {
     username: "Use 3–39 letters or digits, with hyphens only inside the name.",

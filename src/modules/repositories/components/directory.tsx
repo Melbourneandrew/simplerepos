@@ -35,14 +35,12 @@ export async function Directory({
       ? { kind: "mine" as const }
       : { kind: "public" as const };
   const result = await Effect.runPromise(
-    context.reads
-      .directory(scope, context.viewer?.id, query, cursor)
-      .pipe(
-        Effect.match({
-          onSuccess: (page) => ({ ok: true as const, page }),
-          onFailure: (error) => ({ ok: false as const, reason: error.reason }),
-        }),
-      ),
+    context.reads.directory(scope, context.viewer?.id, query, cursor).pipe(
+      Effect.match({
+        onSuccess: (page) => ({ ok: true as const, page }),
+        onFailure: (error) => ({ ok: false as const, reason: error.reason }),
+      }),
+    ),
   );
   const path = owner ? `/${encodeURIComponent(owner)}` : "/";
   const params = new URLSearchParams({ q: query, ...(mine ? { scope: "mine" } : {}) });
