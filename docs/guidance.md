@@ -114,3 +114,25 @@ GET bodies/hashes and HEAD headers for all three URLs anonymously and with
 irrelevant cookies/invalid Authorization headers, check no Set-Cookie/redirect,
 and check live service links after deployment. Remove the readiness caveat only
 in coordination with those gates, not merely because static guidance builds.
+
+## Local verification evidence (2026-11-25)
+
+- `npm ci` completed with the locked dependency graph; manifests unchanged.
+- `npm run lint` and `npm run check` passed.
+- `npx tsx --test tests/guidance.test.ts`: 10/10 passed.
+- `npm test`: 118/118 passed (the separate database suite was not needed for
+  this database-free change and was not run).
+- `npm run build:worker` passed; Next classified all three guidance URLs as
+  static (`○`). OpenNext emitted duplicate-key `expected` warnings from bundled
+  Effect code; no guidance build errors occurred.
+- A built Next server on loopback port 3217 returned exact source bytes for
+  all three GET URLs, tested anonymously and with irrelevant Cookie plus invalid
+  Basic Authorization. All six GET/HEAD pairs returned 200, empty HEAD bodies,
+  equal Content-Type/Cache-Control/nosniff/Content-Length/ETag headers, and no
+  Set-Cookie or Location. Cache-Control remained `public, max-age=3600`.
+- Canonical document: 5,576 bytes, SHA-256
+  `7903f832d2d30bdef28a85fcda6329c1b45710d8b0f5176d9d523d8cbf3d390a`.
+
+These are local build/framework checks, not a deployed Worker or live-account
+acceptance result. The checksum is evidence for this revision, not a hardcoded
+protocol value; source edits should change it consistently across all paths.
