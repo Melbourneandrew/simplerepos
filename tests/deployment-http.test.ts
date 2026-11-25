@@ -33,3 +33,38 @@ test("application output is private no-store; only public guidance and hashed as
     assert.equal(response.headers.get("cache-control"), "public,max-age=3600");
   }
 });
+
+test("HTML documents preserve native form Origin without leaking cross-origin referrers", () => {
+  for (const path of ["/login", "/signup", "/account", "/new", "/alice/repo"]) {
+    for (const type of ["text/html; charset=utf-8", "Text/HTML"]) {
+      const response = protectResponse(
+        new Response("page", {
+          headers: {
+            "content-type": type,
+            "referrer-policy": "no-referrer",
+          },
+        }),
+        path,
+      );
+      assert.equal(response.headers.get("referrer-policy"), "same-origin");
+      assert.equal(response.headers.get("cache-control"), "private, no-store");
+      assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+    }
+  }
+  for (const type of ["text/plain", "text/x-component", "application/octet-stream"]) {
+    assert.equal(
+      protectResponse(
+        new Response("data", { headers: { "content-type": type } }),
+        "/login",
+      ).headers.get("referrer-policy"),
+      "no-referrer",
+    );
+  }
+  assert.equal(
+    protectResponse(
+      new Response(null, { status: 303, headers: { location: "/auth/callback?state=secret" } }),
+      "/auth/start",
+    ).headers.get("referrer-policy"),
+    "no-referrer",
+  );
+});
