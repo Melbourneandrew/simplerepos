@@ -18,7 +18,7 @@ export default async function Login({
         <div className="signin-providers">
           <form action="/auth/start" method="post">
             <button className="live-button" type="submit">
-              Continue with Cloudflare Access
+              Continue with email
             </button>
           </form>
         </div>
