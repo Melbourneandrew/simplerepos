@@ -98,7 +98,7 @@ try {
         const panel = await page.locator(".signin-panel").boundingBox();
         const main = await page.locator("main").boundingBox();
         const button = page.getByRole("button", {
-          name: "Continue with Cloudflare Access",
+          name: "Continue with email",
           exact: true,
         });
         const box = await button.boundingBox();
@@ -146,7 +146,7 @@ try {
     ).toBeVisible();
     await page.goto(`${origin}/login`);
     const post = page.waitForRequest((r) => r.method() === "POST");
-    await page.getByRole("button", { name: "Continue with Cloudflare Access" }).click();
+    await page.getByRole("button", { name: "Continue with email" }).click();
     const request = await post;
     assert.equal(request.url(), `${origin}/auth/start`);
     assert.equal((await request.allHeaders()).origin, origin);
