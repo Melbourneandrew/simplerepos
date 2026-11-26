@@ -2,7 +2,7 @@ import { Shell } from "@/modules/layout/shell";
 export const metadata = { title: "About" };
 export default function About() {
   return (
-    <Shell>
+    <Shell active="about">
       <article className="design-page">
         <h1>About Simple Repos</h1>
         <p>
