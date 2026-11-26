@@ -7,19 +7,21 @@ export default async function Login({
 }) {
   const { error } = await searchParams;
   return (
-    <Shell>
-      <section className="narrow-form">
-        <h1>Sign in</h1>
+    <Shell active="login" signIn>
+      <section className="signin-panel" aria-labelledby="signin-heading">
+        <h1 id="signin-heading">Sign in</h1>
         {error ? (
           <p role="alert">
             Sign-in could not be completed. Please try again. No account has been assumed.
           </p>
         ) : null}
-        <form action="/auth/start" method="post">
-          <button className="live-button" type="submit">
-            Continue with Cloudflare Access
-          </button>
-        </form>
+        <div className="signin-providers">
+          <form action="/auth/start" method="post">
+            <button className="live-button" type="submit">
+              Continue with Cloudflare Access
+            </button>
+          </form>
+        </div>
       </section>
     </Shell>
   );

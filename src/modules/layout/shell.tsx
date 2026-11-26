@@ -3,16 +3,19 @@ import { browserContext } from "./server";
 export async function Shell({
   children,
   active,
+  signIn = false,
 }: {
   children: React.ReactNode;
-  home?: boolean;
-  active?: "all" | "yours";
+  active?: "all" | "yours" | "about" | "login" | "account";
+  signIn?: boolean;
 }) {
   const identity = await browserContext()
     .then((c) => ({ user: c.viewer, failed: false }))
     .catch(() => ({ user: undefined, failed: true }));
   return (
-    <div className="page">
+    <div
+      className={`page${active === "all" || active === "yours" ? " directory-page" : ""}${signIn ? " signin-page" : ""}`}
+    >
       <a href="#main" className="skip-link">
         Skip to content
       </a>
@@ -27,12 +30,18 @@ export async function Shell({
           <Link href="/?scope=mine" aria-current={active === "yours" ? "page" : undefined}>
             Your Repositories
           </Link>
-          <Link href={identity.user ? "/account" : "/login"}>
+          <Link href="/about" aria-current={active === "about" ? "page" : undefined}>
+            About
+          </Link>
+          <Link
+            href={identity.user ? "/account" : "/login"}
+            aria-current={active === (identity.user ? "account" : "login") ? "page" : undefined}
+          >
             {identity.user ? "Account" : "Sign in"}
           </Link>
         </nav>
       </header>
-      <main id="main">
+      <main id="main" className={signIn ? "signin-main" : undefined}>
         {identity.failed ? (
           <p className="notice" role="status">
             Account services are temporarily unavailable. No private data is shown.
@@ -42,7 +51,6 @@ export async function Shell({
       </main>
       <footer>
         <Link href="/">Simple Repos</Link>
-        <Link href="/about">About</Link>
       </footer>
     </div>
   );

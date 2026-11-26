@@ -925,7 +925,7 @@ footer > a:first-child {
   font-weight: 600;
   color: #bfc5c2;
 }
-footer > a:last-child {
+footer > a:last-child:not(:first-child) {
   margin-left: auto;
 }
 .skip-link {
@@ -1062,14 +1062,6 @@ footer > a:last-child {
   }
 }
 
-.topnav .active-nav {
-  color: #e8e9e5;
-  font-weight: 550;
-  text-decoration: underline;
-  text-decoration-color: #939a91;
-  text-underline-offset: 18px;
-}
-
 /* Shared live shell: compact, full viewport, no floating footer. */
 .page {
   min-height: 100dvh;
@@ -1190,4 +1182,57 @@ textarea {
   .directory-toolbar form {
     flex-basis: 100%;
   }
+}
+
+/* Directory scope is explicit in SSR markup, independent of query/cursor state. */
+.compact-header .topnav a[aria-current="page"] {
+  color: var(--foreground);
+  text-decoration: underline;
+  text-decoration-color: var(--muted-foreground);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+}
+.directory-page .compact-header {
+  margin-bottom: 0;
+}
+.directory-page > main {
+  padding-top: 24px;
+}
+/* A provider stack, without placeholder or unavailable sign-in methods. */
+.signin-page .compact-header {
+  margin-bottom: 0;
+}
+.page > .signin-main {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 24px 0;
+}
+.signin-panel {
+  width: 100%;
+  max-width: 380px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--card);
+}
+.signin-panel h1 {
+  text-align: center;
+  font-size: 26px;
+  margin-bottom: 24px;
+}
+.signin-panel [role="alert"] {
+  font-size: 14px;
+  margin-bottom: 20px;
+  overflow-wrap: anywhere;
+}
+.signin-providers {
+  display: grid;
+  gap: 12px;
+}
+.signin-providers .live-button {
+  width: 100%;
+  min-height: 44px;
+  white-space: normal;
+  text-align: center;
 }

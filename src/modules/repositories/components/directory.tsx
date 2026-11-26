@@ -13,16 +13,17 @@ export async function Directory({
   owner?: string;
   mine?: boolean;
 }) {
+  const active = owner ? undefined : mine ? "yours" : "all";
   const context = await browserContext().catch(() => undefined);
   if (!context)
     return (
-      <Shell>
+      <Shell active={active}>
         <Unavailable />
       </Shell>
     );
   if (mine && !context.viewer)
     return (
-      <Shell active="yours">
+      <Shell active={active}>
         <h1>Your repositories</h1>
         <p>
           <Link href="/login">Sign in</Link> to see your public and private repositories.
@@ -45,7 +46,7 @@ export async function Directory({
   const path = owner ? `/${encodeURIComponent(owner)}` : "/";
   const params = new URLSearchParams({ q: query, ...(mine ? { scope: "mine" } : {}) });
   return (
-    <Shell active={mine ? "yours" : owner ? undefined : "all"}>
+    <Shell active={active}>
       <h1 className="sr-only">
         {owner ? `${owner}'s repositories` : mine ? "Your repositories" : "All repositories"}
       </h1>

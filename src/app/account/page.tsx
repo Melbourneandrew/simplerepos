@@ -14,7 +14,7 @@ export default async function Account({
   const context = await browserContext().catch(() => undefined);
   if (!context)
     return (
-      <Shell>
+      <Shell active="account">
         <Unavailable retry="/account" />
       </Shell>
     );
@@ -24,7 +24,7 @@ export default async function Account({
   );
   const query = await searchParams;
   return (
-    <Shell>
+    <Shell active="account">
       <section className="design-page">
         <h1>Account</h1>
         <p>
