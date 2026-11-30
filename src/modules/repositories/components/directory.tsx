@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import Link from "next/link";
 import { browserContext } from "../../layout/server";
 import { Shell, Unavailable } from "../../layout/shell";
+import { DirectoryRow } from "./directory-row";
 export async function Directory({
   query = "",
   cursor,
@@ -87,14 +88,7 @@ export async function Directory({
           <div className="repo-list">
             {result.page.repositories.length ? (
               result.page.repositories.map((r) => (
-                <article className="repo-row" key={`${r.owner}/${r.name}`}>
-                  <h2>
-                    <Link href={`/${r.owner}`}>{r.owner}</Link> /{" "}
-                    <Link href={`/${r.owner}/${r.name}`}>{r.name}</Link>
-                  </h2>
-                  <span className="muted">{r.visibility}</span>
-                  {r.description ? <p>{r.description}</p> : null}
-                </article>
+                <DirectoryRow key={`${r.owner}/${r.name}`} repository={r} />
               ))
             ) : (
               <section className="empty-state">
