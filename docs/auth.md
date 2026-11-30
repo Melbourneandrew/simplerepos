@@ -40,3 +40,11 @@ repository-name validation and sign-out. Positive requests never inject an Origi
 A negative control serves the real login document with the old policy and proves `Origin: null`
 receives 403. Explicit missing/null/foreign-Origin probes target loopback only. Auth callback
 navigation is intercepted locally; this is **not** Access OTP or hosted Git acceptance evidence.
+
+## Google alongside email OTP
+
+The [staged chooser runbook](google-access-chooser.md) owns the exact configuration prerequisites,
+hosted verification matrix and rollback. Google presentation defaults off. Once explicitly verified,
+the one native action advertises email or Google and uses Access's provider chooser; it never passes
+a provider-selection hint as identity evidence. Identity lookup remains verified issuer plus subject.
+Distinct-subject linking remains unavailable; email matching does not transfer an account.
