@@ -40,6 +40,25 @@ Read-only Access API inspection on 2026-11-26 found:
 Re-read these settings before changing them; this record is evidence, not immutable live state.
 Never output provider `config` or client secrets when collecting a configuration snapshot.
 
+## Hosted verification configuration — 2026-11-30
+
+Andrew reported Google integration verification and authorized only the Simple Repos application
+changes. A fresh read at 22:25:14 UTC confirmed Google IdP
+`221a74b6-ed2b-4561-a197-1276802a600d` with type `google` and the OTP-only baseline above.
+At 22:26:24 UTC, application readback confirmed exactly the OTP and Google IDs in `allowed_idps`
+and instant redirect off, with policy admission still OTP-only. At 22:26:53 UTC, readback confirmed
+the existing non-reusable policy now Includes OTP OR Google. Policy ID/name, precedence, Require,
+Exclude, callback-only destination, audience, 24h duration and cookie settings were preserved.
+This is configuration evidence only; real-browser continuity remains unverified and the UI flag
+remains `false` in source. Restore the OTP-only baseline if continuity fails.
+
+Andrew explicitly permitted the Google integration to be inherited by three other applications
+provided their existing individual-email policies continue blocking unauthorized admin signup.
+He reported Vercel Board and Artificial Thought each allow only his personal email, and Bride
+Portal Production allows exactly two individual emails. This change did not inspect or modify
+those policies. The approval does not authorize expanding them or editing account-wide policies.
+PR #18 deployment and public smoke success were reported by Andrew and recorded on that PR.
+
 ## Credential prerequisites (Andrew / Codex)
 
 Use the standard **Google** identity provider, not Google Workspace. In the separately managed
@@ -84,6 +103,11 @@ other applications or account-wide/reusable policies to compensate without separ
    approved provider IDs, redacted configuration and outcomes. Only then release the same
    reviewed source through the existing signed-in Wrangler workflow with the non-secret
    `ACCESS_GOOGLE_CHOOSER_VERIFIED` var set to the string `true`. Do not commit it enabled.
+
+For subsequent Worker releases, preserve the existing canonical Custom Domain and triggers.
+The checked-in `routes: []` and the older initial-staging instructions are not authorization to
+remove the live hostname. Read back routes/domain bindings before and after the operator's release,
+inspect any trigger diff, and stop if unrelated associations or exposure would change.
 
 Application provider controls are documented; deterministic per-request provider routing is not
 established for this self-hosted flow. One combined action avoids a misleading Google-only button.
