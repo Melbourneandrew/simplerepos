@@ -1163,9 +1163,57 @@ textarea {
   margin: 10px 0;
   font-family: monospace;
 }
+.repo-list:has(.repo-row) {
+  border-top: 1px solid var(--border);
+}
+.repo-row {
+  padding: 24px 0;
+  border-bottom: 1px solid var(--border);
+}
+.repo-row-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
 .repo-row h2 {
-  font-size: 19px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.35;
   overflow-wrap: anywhere;
+}
+.repo-row-title {
+  color: #58a6ff;
+}
+.repo-row-visibility {
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0 7px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 20px;
+}
+.repo-row-description {
+  margin-top: 8px;
+  color: #b1b7bb;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.repo-row-metadata {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin-top: 12px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.repo-row-metadata > span {
+  min-width: 0;
 }
 @media (max-width: 600px) {
   .page {
