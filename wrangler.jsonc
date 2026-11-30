@@ -31,6 +31,7 @@
     }
   ],
   "vars": {
+    "ACCESS_GOOGLE_CHOOSER_VERIFIED": "false",
     "CANONICAL_ORIGIN": "https://simplerepos.melbourneandrew.com",
     "ACCESS_TEAM_DOMAIN": "black-meadow-61da.cloudflareaccess.com",
     "ACCESS_AUD": "df2d7f0bd8d9658fd7e82bcd602b567afeb0a79df4127f9e28f2b7964ba21c51",

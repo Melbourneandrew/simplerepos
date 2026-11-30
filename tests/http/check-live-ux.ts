@@ -1,6 +1,6 @@
 /** Read-only local Worker UX regression. Build Worker, migrate an empty disposable
  * local DB, start HTTPS Wrangler on 8791, then: npx tsx tests/http/check-live-ux.ts
- * Optional first argument: local port. Screenshots go to /tmp/simplerepos-ux-*.
+ * Optional arguments: local port, email|chooser (default email). Screenshots go to /tmp/simplerepos-ux-*.
  * No identities, repositories, login intents, or production requests are created.
  */
 import assert from "node:assert/strict";
@@ -8,6 +8,9 @@ import { mkdtemp } from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
 
 const port = Number(process.argv[2] ?? 8791);
+const mode = process.argv[3] ?? "email";
+if (!["email", "chooser"].includes(mode)) throw Error("Expected email or chooser mode");
+const signInLabel = mode === "chooser" ? "Continue with email or Google" : "Continue with email";
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error("Invalid local port");
 const host = "simplerepos.melbourneandrew.com",
   origin = `https://${host}`;
@@ -98,7 +101,7 @@ try {
         const panel = await page.locator(".signin-panel").boundingBox();
         const main = await page.locator("main").boundingBox();
         const button = page.getByRole("button", {
-          name: "Continue with email",
+          name: signInLabel,
           exact: true,
         });
         const box = await button.boundingBox();
@@ -121,6 +124,10 @@ try {
         );
         await expect(page.locator(".signin-providers form")).toHaveAttribute("method", "post");
         assert.equal(response.headers()["referrer-policy"], "same-origin");
+        await expect(
+          page.getByText("Choose email or Google on Cloudflare Access.", { exact: true }),
+        ).toHaveCount(mode === "chooser" ? 1 : 0);
+        await expect(page.locator('.signin-providers input[name="provider"]')).toHaveCount(0);
       }
       if (["/", "/?scope=mine", "/login", "/login?error=expired", "/about"].includes(path)) {
         await page.mouse.click(viewport.width - 2, viewport.height - 2);
@@ -146,7 +153,7 @@ try {
     ).toBeVisible();
     await page.goto(`${origin}/login`);
     const post = page.waitForRequest((r) => r.method() === "POST");
-    await page.getByRole("button", { name: "Continue with email" }).click();
+    await page.getByRole("button", { name: signInLabel }).click();
     const request = await post;
     assert.equal(request.url(), `${origin}/auth/start`);
     assert.equal((await request.allHeaders()).origin, origin);
