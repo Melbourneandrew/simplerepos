@@ -239,15 +239,34 @@ function Content({
                 </a>
               ) : null}
             </div>
-            <pre className="source-code">
-              <code>
-                {content.kind === "file"
-                  ? content.text
-                  : content.kind === "symlink"
-                    ? content.target
-                    : content.hash}
-              </code>
-            </pre>
+            {content.kind === "file" && /\.(md|markdown)$/i.test(content.name) ? (
+              <>
+                <article className="readme prose" aria-label="Markdown preview">
+                  <SafeMarkdown
+                    text={content.text}
+                    base={base}
+                    revision={revision}
+                    directory={path.slice(0, -1)}
+                  />
+                </article>
+                <details className="markdown-source">
+                  <summary>Source</summary>
+                  <pre className="source-code">
+                    <code>{content.text}</code>
+                  </pre>
+                </details>
+              </>
+            ) : (
+              <pre className="source-code">
+                <code>
+                  {content.kind === "file"
+                    ? content.text
+                    : content.kind === "symlink"
+                      ? content.target
+                      : content.hash}
+                </code>
+              </pre>
+            )}
           </>
         )}
       </div>
@@ -257,7 +276,7 @@ function Content({
             <BookOpen size={15} />
             {content.readme.name}
           </div>
-          <article className="readme">
+          <article className="readme prose">
             {content.readme.kind === "failed" ? (
               <Notice error={content.readme.error} retry={retry} />
             ) : content.readme.markdown ? (
