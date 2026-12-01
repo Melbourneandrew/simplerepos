@@ -98,7 +98,7 @@ try {
         assert.ok(gap >= 20 && gap <= 28, `${path}: gap ${gap}`);
       }
       if (path === "/about") {
-        const article = page.locator("article.design-page");
+        const article = page.locator("article.about-page");
         const intro = article.locator(":scope > p").first();
         const artifacts = intro.getByRole("link", { name: "Cloudflare Artifacts", exact: true });
         await expect(artifacts).toHaveAttribute(

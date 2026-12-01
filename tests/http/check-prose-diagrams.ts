@@ -90,6 +90,13 @@ try {
         const diagrams = page.locator(".mermaid-diagram");
         await expect(diagrams).toHaveCount(1);
         await expect(diagrams.first()).toContainText("Schema.toRepresentation");
+        await expect(diagrams.first().locator("svg polyline")).toHaveCount(11);
+        await expect(
+          diagrams
+            .first()
+            .locator("svg text")
+            .filter({ hasText: /^live Document$/ }),
+        ).toHaveCount(1);
         await expect(page.locator("pre > code.language-mermaid")).toHaveCount(2);
         await expect(page.locator("pre > code.language-mermaid").first()).toContainText(
           "classDiagram",
@@ -105,6 +112,14 @@ try {
         const first = diagrams.first().locator(".diagram-viewport");
         await first.focus();
         assert.equal(await first.evaluate((el) => document.activeElement === el), true);
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Shift+Tab");
+        assert.equal(await first.evaluate((el) => document.activeElement === el), true);
+        assert.equal(await first.evaluate((el) => getComputedStyle(el).outlineWidth), "2px");
+        if (await first.evaluate((el) => el.scrollWidth > el.clientWidth)) {
+          await page.keyboard.press("ArrowRight");
+          await expect.poll(() => first.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+        }
         await page.screenshot({
           path: join(
             evidence,

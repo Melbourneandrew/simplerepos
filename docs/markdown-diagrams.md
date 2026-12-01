@@ -78,8 +78,10 @@ server-only rendering adds **zero diagram client JavaScript** and works without 
 
 On the baseline main build, JS chunks totaled 600,004 bytes and the compiled
 OpenNext server handler was 5,279,249 bytes. The integrated client JS remains
-600,004 bytes. Final server/build measurements are recorded in the PR; the cost
-is server code plus SVG response bytes, not client layout/hydration work.
+600,004 bytes. The final compiled server handler is 5,420,900 bytes: an increase
+of 141,651 bytes (about 2.7%). Production Wrangler dry-run packaging is 8,286.47 KiB,
+or 1,792.04 KiB gzip, for the entire Worker (not a measured baseline delta).
+The cost is server code plus SVG response bytes, not client layout/hydration work.
 
 ## Realism and verification
 
