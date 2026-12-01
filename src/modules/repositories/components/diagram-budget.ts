@@ -27,13 +27,6 @@ const quoted = '"[^"<>\\\\\\r\\n]{1,240}"';
 const node = `${id}(?:\\[(?:${quoted}|[^\\[\\]"<>\\\\\\r\\n]{1,120})\\]|\\((?:${quoted}|[^()"<>\\\\\\r\\n]{1,120})\\)|\\{(?:${quoted}|[^{}"<>\\\\\\r\\n]{1,120})\\})?`;
 const edge = '(?:-->|---|-\\.->|==>)(?:\\s*\\|(?:"[^"|<>\\r\\n]{1,160}"|[^|"<>\\r\\n]{1,160})\\|)?';
 const flowLine = new RegExp(`^${node}(?:\\s*${edge}\\s*${node})*;?$`);
-export const declaration = new RegExp(
-  `^(?:participant|actor)\\s+(${id})(?:\\s+as\\s+[^<>\\r\\n]{1,120})?$`,
-);
-export const message = new RegExp(
-  `^(${id})\\s*(?:-->>|->>|-->|->|--x|-x)\\s*(${id})\\s*:\\s*[^<>\\r\\n]{1,160}$`,
-);
-
 export function flowFacts(lines: string[]) {
   const nodes = new Map<string, { label: string; shape: string }>();
   const edges: { source: string; target: string; label?: string }[] = [];
@@ -98,49 +91,6 @@ export function flowFacts(lines: string[]) {
   return { source: canonical.join("\n"), nodes, edges };
 }
 
-function normalizeSequence(lines: string[]) {
-  const actors = new Map<string, { id: string; label: string; kind: string }>();
-  const declared = new Set<string>();
-  const messages: string[] = [];
-  const actor = (name: string) => {
-    let a = actors.get(name);
-    if (!a) {
-      a = { id: `P${actors.size}`, label: name, kind: "participant" };
-      actors.set(name, a);
-    }
-    return a;
-  };
-  for (const line of lines.slice(1)) {
-    const d = declaration.exec(line),
-      m = message.exec(line);
-    if (d) {
-      if (declared.has(d[1])) return;
-      declared.add(d[1]);
-      const a = actor(d[1]);
-      a.label =
-        line
-          .split(/\s+as\s+/)
-          .slice(1)
-          .join(" as ") || d[1];
-      a.kind = line.startsWith("actor ") ? "actor" : "participant";
-    } else if (m) {
-      const from = actor(m[1]),
-        to = actor(m[2]);
-      const operator = line
-        .slice(m[1].length)
-        .trim()
-        .match(/^(-->>|->>|-->|->|--x|-x)/)?.[0];
-      messages.push(`${from.id}${operator}${to.id}: ${line.slice(line.indexOf(":") + 1).trim()}`);
-    } else return;
-  }
-  if (actors.size > 8 || messages.length > 24) return;
-  return [
-    "sequenceDiagram",
-    ...[...actors.values()].map((a) => `${a.kind} ${a.id} as ${a.label}`),
-    ...messages,
-  ].join("\n");
-}
-
 export function admitDiagram(source: string, budget: DiagramBudget): string | undefined {
   if (++budget.attempts > diagramLimits.attempts || source.length > 4096) return;
   const bytes = new TextEncoder().encode(source).length;
@@ -155,9 +105,7 @@ export function admitDiagram(source: string, budget: DiagramBudget): string | un
   if (lines.length < 2 || lines.length > 49 || lines.some((s) => s.length > 512)) return;
   const normalized = /^(?:flowchart|graph) (?:TD|TB|LR|RL|BT)$/i.test(lines[0])
     ? flowFacts(lines)?.source
-    : lines[0] === "sequenceDiagram"
-      ? normalizeSequence(lines)
-      : undefined;
+    : undefined;
   if (!normalized || new TextEncoder().encode(normalized).length > 4096) return;
   return normalized;
 }

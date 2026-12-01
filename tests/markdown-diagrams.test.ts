@@ -45,15 +45,6 @@ test("bounded real flowcharts preserve edge labels and cycles without external S
   assert.match(html, /md-test-1-arrowhead/);
   assert.doesNotMatch(html, /<style|@import|googleapis|<script|foreignObject|href=/i);
 });
-test("simple sequence diagrams render without control blocks", async () => {
-  const b = newDiagramBudget();
-  const code = admitDiagram(
-    "sequenceDiagram\nparticipant A as Browser\nparticipant B as Worker\nA->>B: Read repository\nB-->>A: Source",
-    b,
-  );
-  assert.ok(code);
-  assert.ok(await renderAdmittedDiagram(code, b, "md-sequence"));
-});
 test("unsupported/invalid syntax and directives never reach layout", () => {
   for (const code of [
     "classDiagram\nclass A",
@@ -176,15 +167,17 @@ test("normalization preserves compact/spaced edges and rejects diagrams the rend
   ])
     assert.equal(admitDiagram(input, newDiagramBudget()), undefined);
 });
-test("reserved sequence actor prefixes retain every actor and message", async () => {
-  const budget = newDiagramBudget(),
-    source = admitDiagram("sequenceDiagram\nloopback->>B: test\nB->>C: ok", budget);
-  assert.ok(source);
-  const svg = await renderAdmittedDiagram(source, budget, "md-prefix");
-  assert.ok(svg);
-  const html = renderToStaticMarkup(svg);
-  for (const value of ["loopback", "B", "C", "test", "ok"])
-    assert.match(html, new RegExp(`>${value}</text>`));
+test("sequence syntax remains source rather than use an inaccurate layout", async () => {
+  for (const source of [
+    "sequenceDiagram\nA->>B: hello",
+    "sequenceDiagram\nloopback->>B: test\nB->>C: ok",
+    "sequenceDiagram\nA-xB: failed",
+  ]) {
+    assert.equal(admitDiagram(source, newDiagramBudget()), undefined);
+    const html = await markup(createElement(SafeMarkdown, { ...props, text: fence(source) }));
+    assert.doesNotMatch(html, /<svg/);
+    assert.match(html, /language-mermaid/);
+  }
 });
 test("exhausted document output budget skips work and UTF-8 output is bounded", async () => {
   const budget = { ...newDiagramBudget(), output: 131072 };

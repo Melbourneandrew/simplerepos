@@ -2,13 +2,7 @@
 import { createElement, type ReactElement, type ReactNode } from "react";
 import { SaxesParser } from "saxes";
 
-import {
-  type DiagramBudget,
-  declaration,
-  diagramLimits,
-  flowFacts,
-  message,
-} from "../components/diagram-budget";
+import { type DiagramBudget, diagramLimits, flowFacts } from "../components/diagram-budget";
 
 const colors: Record<string, string> = {
   "--bg": "#101112",
@@ -216,52 +210,34 @@ export async function renderAdmittedDiagram(source: string, budget: DiagramBudge
     return;
   // This module is loaded only for admitted fences by the server-only wrapper.
   const { parseMermaid, renderMermaid } = await import("beautiful-mermaid");
-  let nodes: number, edges: number;
-  if (source.startsWith("sequenceDiagram")) {
-    const actors = new Set<string>();
-    edges = 0;
-    for (const line of source.split("\n").slice(1)) {
-      const declared = declaration.exec(line),
-        msg = message.exec(line);
-      if (declared) actors.add(declared[1]);
-      if (msg) {
-        actors.add(msg[1]);
-        actors.add(msg[2]);
-        edges++;
-      }
-    }
-    nodes = actors.size;
-    if (nodes > 8 || edges > 24) return;
-  } else {
-    const expected = flowFacts(source.split("\n"));
-    if (!expected) return;
-    const graph = parseMermaid(source);
-    if (
-      graph.nodes.size !== expected.nodes.size ||
-      graph.edges.length !== expected.edges.length ||
-      [...expected.nodes].some(
-        ([id, node]) =>
-          graph.nodes.get(id)?.label !== node.label || graph.nodes.get(id)?.shape !== node.shape,
-      ) ||
-      graph.edges.some(
-        (edge, i) =>
-          edge.source !== expected.edges[i].source ||
-          edge.target !== expected.edges[i].target ||
-          edge.label !== expected.edges[i].label,
-      )
+  const expected = flowFacts(source.split("\n"));
+  if (!expected) return;
+  const graph = parseMermaid(source);
+  if (
+    graph.nodes.size !== expected.nodes.size ||
+    graph.edges.length !== expected.edges.length ||
+    [...expected.nodes].some(
+      ([id, node]) =>
+        graph.nodes.get(id)?.label !== node.label || graph.nodes.get(id)?.shape !== node.shape,
+    ) ||
+    graph.edges.some(
+      (edge, i) =>
+        edge.source !== expected.edges[i].source ||
+        edge.target !== expected.edges[i].target ||
+        edge.label !== expected.edges[i].label,
     )
-      return;
-    nodes = graph.nodes.size;
-    edges = graph.edges.length;
-    if (
-      nodes > 24 ||
-      edges > 36 ||
-      graph.subgraphs.length ||
-      graph.classDefs.size ||
-      graph.nodeStyles.size
-    )
-      return;
-  }
+  )
+    return;
+  const nodes = graph.nodes.size;
+  const edges = graph.edges.length;
+  if (
+    nodes > 24 ||
+    edges > 36 ||
+    graph.subgraphs.length ||
+    graph.classDefs.size ||
+    graph.nodeStyles.size
+  )
+    return;
   budget.nodes += nodes;
   budget.edges += edges;
   if (!nodes || budget.nodes > diagramLimits.nodes || budget.edges > diagramLimits.edges) return;
