@@ -6,9 +6,21 @@ export default function About() {
       <article className="design-page">
         <h1>About Simple Repos</h1>
         <p>
-          A small home for Git repositories: browse source, branches, commits and READMEs. Public
+          A small home for Git repositories, with{" "}
+          <a
+            className="underline underline-offset-4"
+            href="https://developers.cloudflare.com/artifacts/"
+          >
+            Cloudflare Artifacts
+          </a>{" "}
+          providing the Git storage. Browse source, branches, commits and READMEs. Public
           repositories are readable by anyone; private repositories and all writes belong only to
           their owner. No collaboration, source editor, or tenant CI.
+        </p>
+        <h2>Why</h2>
+        <p>
+          Sometimes a project just needs a Git remote. Push from the tools you already use, then
+          share a public repository with a link anyone can browse or clone without an account.
         </p>
         <h2 id="system-design">System design</h2>
         <div className="architecture">

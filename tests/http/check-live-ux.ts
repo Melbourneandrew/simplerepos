@@ -97,6 +97,45 @@ try {
         const gap = content.y - header.y - header.height;
         assert.ok(gap >= 20 && gap <= 28, `${path}: gap ${gap}`);
       }
+      if (path === "/about") {
+        const article = page.locator("article.design-page");
+        const intro = article.locator(":scope > p").first();
+        const artifacts = intro.getByRole("link", { name: "Cloudflare Artifacts", exact: true });
+        await expect(artifacts).toHaveAttribute(
+          "href",
+          "https://developers.cloudflare.com/artifacts/",
+        );
+        // No hover/focus is needed to recognize this inline link.
+        assert.equal(
+          await artifacts.evaluate((el) => getComputedStyle(el).textDecorationLine),
+          "underline",
+        );
+        await expect(intro).toContainText("providing the Git storage.");
+        await expect(intro).toContainText(
+          "private repositories and all writes belong only to their owner.",
+        );
+        await expect(article.locator("h2")).toHaveText([
+          "Why",
+          "System design",
+          "Limits and recovery",
+          "Agent guidance",
+        ]);
+        await expect(article.locator(":scope > p + h2").first()).toHaveText("Why");
+        await expect(
+          article.locator("h2").first().locator("xpath=following-sibling::*[1]"),
+        ).toHaveText(
+          "Sometimes a project just needs a Git remote. Push from the tools you already use, then share a public repository with a link anyone can browse or clone without an account.",
+        );
+        await expect(article.locator("#system-design")).toHaveText("System design");
+        for (
+          let i = 0;
+          i < 8 && !(await artifacts.evaluate((el) => el === document.activeElement));
+          i++
+        )
+          await page.keyboard.press("Tab");
+        assert.equal(await artifacts.evaluate((el) => el === document.activeElement), true);
+        assert.equal(await artifacts.evaluate((el) => getComputedStyle(el).outlineWidth), "2px");
+      }
       if (path.startsWith("/login")) {
         const panel = await page.locator(".signin-panel").boundingBox();
         const main = await page.locator("main").boundingBox();
