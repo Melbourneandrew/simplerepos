@@ -1356,6 +1356,7 @@ textarea {
 
 /* Account settings: semantic table, native actions, small clipboard enhancement. */
 .account-settings {
+  overflow-wrap: anywhere;
   width: 100%;
   max-width: 960px;
   margin-inline: auto;
@@ -1402,6 +1403,7 @@ textarea {
   color: var(--foreground);
 }
 .account-table-scroll {
+  position: relative;
   max-width: 100%;
   overflow-x: auto;
   margin-block: 20px;

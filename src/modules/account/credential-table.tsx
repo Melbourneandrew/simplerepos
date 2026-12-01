@@ -31,8 +31,7 @@ function UtcDate({ value }: { value: string | number }) {
   const iso = utcCredentialDate(value);
   return iso ? (
     <time dateTime={iso}>
-      <span>{iso.slice(0, 10)}</span>
-      <span>{iso.slice(11, -1)} UTC</span>
+      <span>{iso.slice(0, 10)}</span> <span>{iso.slice(11, -1)} UTC</span>
     </time>
   ) : (
     <span>Unavailable</span>
