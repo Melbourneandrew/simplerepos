@@ -37,7 +37,7 @@ export function CanonicalName({
 export function IssueForm({ requestKey }: { requestKey: string }) {
   const [state, action, pending] = useActionState(issueCredential, {} as FormState);
   return (
-    <form action={action}>
+    <form action={action} className="credential-issue">
       <input type="hidden" name="requestKey" value={requestKey} />
       {state.error ? <p role="alert">{state.error}</p> : null}
       {state.message ? <p role="status">{state.message}</p> : null}
@@ -58,12 +58,14 @@ export function IssueForm({ requestKey }: { requestKey: string }) {
           <a href="/account">Done — hide credential</a>
         </div>
       ) : null}
-      <button className="live-button" type="submit" disabled={pending || !!state.message}>
-        {pending ? "Issuing…" : "Issue Git credential"}
-      </button>
-      <p>
-        <a href="/account">Refresh credential list</a>
-      </p>
+      <div className="account-actions">
+        <button className="live-button" type="submit" disabled={pending || !!state.message}>
+          {pending ? "Issuing…" : "Issue Git credential"}
+        </button>
+        <a className="live-button" href="/account">
+          Refresh credential list
+        </a>
+      </div>
     </form>
   );
 }
