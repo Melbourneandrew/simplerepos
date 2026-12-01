@@ -27,11 +27,7 @@ const flow =
   'flowchart TD\nA[Schema] -->|Schema.toRepresentation| B["live Document"]\nB -->|"revive + validate"| A';
 const fence = (code: string) => `\n\n\`\`\`mermaid\n${code}\n\`\`\`\n\n`;
 const props = { base: "/alice/docs", revision: "a".repeat(40) };
-async function markup(
-  element: Parameters<typeof createElement>[0] extends never
-    ? never
-    : Parameters<typeof renderToReadableStream>[0],
-) {
+async function markup(element: Parameters<typeof renderToReadableStream>[0]) {
   const stream = await renderToReadableStream(element);
   await stream.allReady;
   return new Response(stream).text();
@@ -154,4 +150,51 @@ test("ordinary Markdown does not render diagrams; excess fences fall back with u
   const ids = [...many.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(ids.length, new Set(ids).size);
   assert.equal((many.match(/class="language-mermaid"/g) ?? []).length, 4);
+});
+
+test("normalization preserves compact/spaced edges and rejects diagrams the renderer corrupts", async () => {
+  for (const input of [
+    "flowchart TD\nA-->B",
+    "flowchart TD\nA --> |label| B",
+    'flowchart TD\nA -->|"label"| B',
+  ]) {
+    const budget = newDiagramBudget(),
+      source = admitDiagram(input, budget);
+    assert.ok(source);
+    const svg = await renderAdmittedDiagram(source, budget, "md-normalized");
+    assert.ok(svg);
+    const html = renderToStaticMarkup(svg);
+    assert.match(html, />A<\/text>/);
+    assert.match(html, />B<\/text>/);
+    assert.equal((html.match(/<polyline /g) ?? []).length, 1);
+    if (input.includes("label")) assert.match(html, />label<\/text>/);
+  }
+  for (const input of [
+    "flowchart TD\nA -->|yes| B\nA -->|no| B",
+    'flowchart TD\nA["Schema[T]"] --> B',
+    "flowchart TD\nA-->A",
+  ])
+    assert.equal(admitDiagram(input, newDiagramBudget()), undefined);
+});
+test("reserved sequence actor prefixes retain every actor and message", async () => {
+  const budget = newDiagramBudget(),
+    source = admitDiagram("sequenceDiagram\nloopback->>B: test\nB->>C: ok", budget);
+  assert.ok(source);
+  const svg = await renderAdmittedDiagram(source, budget, "md-prefix");
+  assert.ok(svg);
+  const html = renderToStaticMarkup(svg);
+  for (const value of ["loopback", "B", "C", "test", "ok"])
+    assert.match(html, new RegExp(`>${value}</text>`));
+});
+test("exhausted document output budget skips work and UTF-8 output is bounded", async () => {
+  const budget = { ...newDiagramBudget(), output: 131072 };
+  assert.equal(await renderAdmittedDiagram(flow, budget, "md-full"), undefined);
+  assert.equal(budget.nodes, 0);
+  assert.equal(budget.output, 131072);
+  assert.throws(() =>
+    safeDiagramSvg(
+      `<svg viewBox="0 0 100 100"><text>${"界".repeat(22000)}</text></svg>`,
+      "md-bytes",
+    ),
+  );
 });

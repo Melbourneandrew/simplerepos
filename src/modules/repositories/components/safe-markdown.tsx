@@ -49,6 +49,7 @@ export function SafeMarkdown({
           return admitted ? (
             <MermaidBlock
               source={admitted}
+              original={source}
               budget={budget}
               prefix={`${prefix}-${budget.attempts}`}
               fallback={fallback}

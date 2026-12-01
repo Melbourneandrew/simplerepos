@@ -1,0 +1,90 @@
+/** TEST ONLY. Runs the unmodified built application's normal routes with a local
+ * Artifacts double. Never deploy this entry point. The production config never imports it. */
+import application from "../../../src/worker";
+
+export * from "../../../src/worker";
+
+const revision = "a".repeat(40),
+  tree = "b".repeat(40),
+  child = "c".repeat(40),
+  blob = "d".repeat(40);
+const pkt = (text: string) =>
+  (new TextEncoder().encode(text).length + 4).toString(16).padStart(4, "0") + text;
+// Fail closed: all global outbound traffic is denied except this synthetic Git advertisement.
+globalThis.fetch = (async (input: RequestInfo | URL) => {
+  const url = new URL(
+    typeof input === "string" ? input : input instanceof URL ? input.href : input.url,
+  );
+  if (
+    url.hostname === "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.artifacts.cloudflare.net" &&
+    url.pathname === "/git/simplerepos/local-docs.git/info/refs"
+  )
+    return new Response(`${pkt(`${revision} refs/heads/main\0multi_ack\n`)}0000`, {
+      headers: { "content-type": "application/x-git-upload-pack-advertisement" },
+    });
+  throw Error("Test Worker forbids outbound requests");
+}) as typeof fetch;
+export default {
+  async fetch(request: Request, env: CloudflareEnv, ctx: ExecutionContext) {
+    const assets = env.ASSETS;
+    if (!assets) throw Error("Missing local fixture assets");
+    const repo = {
+      info: async () => ({
+        id: "local-docs",
+        name: "local-docs",
+        remote:
+          "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.artifacts.cloudflare.net/git/simplerepos/local-docs.git",
+        readOnly: false,
+      }),
+      createToken: async () => {
+        const expires = Math.floor(Date.now() / 1000) + 60;
+        return {
+          id: "fixture",
+          scope: "read",
+          plaintext: `fixture?expires=${expires}`,
+          expiresAt: new Date(expires * 1000).toISOString(),
+        };
+      },
+      revokeToken: async () => true,
+      readCommit: async () => ({
+        hash: revision,
+        treeHash: tree,
+        message: "Local Markdown fixture",
+        parents: [],
+        author: { name: "Fixture", email: "fixture@example.invalid" },
+        committer: { name: "Fixture", email: "fixture@example.invalid" },
+        authoredAt: 1,
+        committedAt: 1,
+      }),
+      readTree: async (hash: string) =>
+        hash === tree
+          ? [
+              { name: "README.md", type: "blob", mode: "100644", hash: blob },
+              { name: "docs", type: "tree", mode: "40000", hash: child },
+            ]
+          : [{ name: "SCHEMA.md", type: "blob", mode: "100644", hash: blob }],
+      readBlob: async () =>
+        new Blob([
+          await (
+            await assets.fetch(new Request("https://assets.invalid/__markdown-fixture.md"))
+          ).text(),
+        ]),
+      [Symbol.dispose]: () => {},
+    };
+    const binding = {
+      get: async (name: string) => {
+        if (name !== "local-docs") throw Error("unknown fixture");
+        return repo;
+      },
+    };
+    return application.fetch(
+      request,
+      {
+        ...env,
+        ARTIFACTS: binding as unknown as CloudflareEnv["ARTIFACTS"],
+        ARTIFACTS_ACCOUNT_ID: "a".repeat(32) as CloudflareEnv["ARTIFACTS_ACCOUNT_ID"],
+      },
+      ctx,
+    );
+  },
+};

@@ -4,11 +4,13 @@ import type { DiagramBudget } from "./diagram-budget";
 /** Async server component: no browser library, network, logging or content cache. */
 export async function MermaidBlock({
   source,
+  original,
   budget,
   prefix,
   fallback,
 }: {
   source: string;
+  original: string;
   budget: DiagramBudget;
   prefix: string;
   fallback: ReactNode;
@@ -26,7 +28,7 @@ export async function MermaidBlock({
         <details>
           <summary>Diagram source</summary>
           <pre>
-            <code>{source}</code>
+            <code>{original}</code>
           </pre>
         </details>
       </figure>

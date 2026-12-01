@@ -6,6 +6,7 @@ import {
   type DiagramBudget,
   declaration,
   diagramLimits,
+  flowFacts,
   message,
 } from "../components/diagram-budget";
 
@@ -73,7 +74,12 @@ const propName = (name: string) => name.replace(/-([a-z])/g, (_, c: string) => c
  * Renderer styles are deliberately discarded (including its Google Fonts @imports).
  * Only locally scoped marker references and fixed colors survive. */
 export function safeDiagramSvg(svg: string, prefix: string): ReactElement {
-  if (svg.length > 65536 || !/^md-[a-zA-Z0-9_-]+$/.test(prefix)) throw Error("svg_limit");
+  if (
+    svg.length > 65536 ||
+    new TextEncoder().encode(svg).length > 65536 ||
+    !/^md-[a-zA-Z0-9_-]+$/.test(prefix)
+  )
+    throw Error("svg_limit");
   const parser = new SaxesParser({ xmlns: false });
   const stack: { tag: string; props: Record<string, unknown>; children: ReactNode[] }[] = [];
   const ids = new Set<string>(),
@@ -202,6 +208,12 @@ export function safeDiagramSvg(svg: string, prefix: string): ReactElement {
 }
 
 export async function renderAdmittedDiagram(source: string, budget: DiagramBudget, prefix: string) {
+  if (
+    budget.output >= diagramLimits.output ||
+    budget.nodes >= diagramLimits.nodes ||
+    budget.edges >= diagramLimits.edges
+  )
+    return;
   // This module is loaded only for admitted fences by the server-only wrapper.
   const { parseMermaid, renderMermaid } = await import("beautiful-mermaid");
   let nodes: number, edges: number;
@@ -221,7 +233,24 @@ export async function renderAdmittedDiagram(source: string, budget: DiagramBudge
     nodes = actors.size;
     if (nodes > 8 || edges > 24) return;
   } else {
+    const expected = flowFacts(source.split("\n"));
+    if (!expected) return;
     const graph = parseMermaid(source);
+    if (
+      graph.nodes.size !== expected.nodes.size ||
+      graph.edges.length !== expected.edges.length ||
+      [...expected.nodes].some(
+        ([id, node]) =>
+          graph.nodes.get(id)?.label !== node.label || graph.nodes.get(id)?.shape !== node.shape,
+      ) ||
+      graph.edges.some(
+        (edge, i) =>
+          edge.source !== expected.edges[i].source ||
+          edge.target !== expected.edges[i].target ||
+          edge.label !== expected.edges[i].label,
+      )
+    )
+      return;
     nodes = graph.nodes.size;
     edges = graph.edges.length;
     if (
@@ -237,7 +266,11 @@ export async function renderAdmittedDiagram(source: string, budget: DiagramBudge
   budget.edges += edges;
   if (!nodes || budget.nodes > diagramLimits.nodes || budget.edges > diagramLimits.edges) return;
   const svg = await renderMermaid(source, { font: "system-ui", transparent: true });
-  budget.output += svg.length;
-  if (svg.length > 65536 || budget.output > diagramLimits.output) return;
+  const bytes = new TextEncoder().encode(svg).length;
+  budget.output += bytes;
+  if (bytes > 65536 || budget.output > diagramLimits.output) return;
+  // Every admitted flow edge must survive layout as a connector.
+  if (!source.startsWith("sequenceDiagram") && (svg.match(/<polyline /g)?.length ?? 0) !== edges)
+    return;
   return safeDiagramSvg(svg, prefix);
 }
