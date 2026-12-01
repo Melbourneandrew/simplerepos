@@ -1,21 +1,17 @@
+import { ArchitectureDiagram } from "@/modules/layout/components/architecture-diagram";
 import { Shell } from "@/modules/layout/shell";
 export const metadata = { title: "About" };
 export default function About() {
   return (
     <Shell active="about">
-      <article className="design-page">
+      <article className="about-page prose">
         <h1>About Simple Repos</h1>
-        <p>
+        <p className="prose-lead">
           A small home for Git repositories, with{" "}
-          <a
-            className="underline underline-offset-4"
-            href="https://developers.cloudflare.com/artifacts/"
-          >
-            Cloudflare Artifacts
-          </a>{" "}
-          providing the Git storage. Browse source, branches, commits and READMEs. Public
-          repositories are readable by anyone; private repositories and all writes belong only to
-          their owner. No collaboration, source editor, or tenant CI.
+          <a href="https://developers.cloudflare.com/artifacts/">Cloudflare Artifacts</a> providing
+          the Git storage. Browse source, branches, commits and READMEs. Public repositories are
+          readable by anyone; private repositories and all writes belong only to their owner. No
+          collaboration, source editor, or tenant CI.
         </p>
         <h2>Why</h2>
         <p>
@@ -23,20 +19,7 @@ export default function About() {
           share a public repository with a link anyone can browse or clone without an account.
         </p>
         <h2 id="system-design">System design</h2>
-        <div className="architecture">
-          <span>Browser / Git client</span>
-          <b>↓</b>
-          <span>Next.js + OpenNext on Cloudflare Workers</span>
-          <b>↓</b>
-          <div>
-            <span>
-              D1<small>Identity, ownership, sessions and credential digests</small>
-            </span>
-            <span>
-              Artifacts<small>Git objects and refs</small>
-            </span>
-          </div>
-        </div>
+        <ArchitectureDiagram />
         <p>
           Cloudflare Access protects the sign-in callback with verified-email OTP. The application
           issues seven-day browser sessions. Public browsing and Git remain outside browser SSO.

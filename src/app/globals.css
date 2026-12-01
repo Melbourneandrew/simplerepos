@@ -342,6 +342,7 @@ h1 {
 }
 .code-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 16px;
   margin-bottom: 17px;
@@ -530,33 +531,71 @@ h1 {
   color: #b5b9bc;
 }
 .readme {
-  padding: 30px 32px 28px;
-  font-size: 15px;
-  line-height: 1.75;
+  padding: clamp(18px, 3.5vw, 32px);
+  margin-inline: auto;
 }
-.readme h1 {
-  font-size: 28px;
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 15px;
-  margin-bottom: 20px;
-}
-.readme h2 {
-  font-size: 20px;
-  letter-spacing: -0.4px;
-  font-weight: 550;
-  margin-top: 28px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 15px;
-}
-.readme p {
-  margin-bottom: 14px;
+.prose {
+  --prose-spacing: 1em;
+  min-width: 0;
+  max-width: 72ch;
   color: #babdc0;
+  font-size: 1rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
 }
-.readme p.readme-lead {
-  color: #dedfdd;
+.prose > * + * {
+  margin-block-start: var(--prose-spacing);
 }
-.readme pre,
+.prose :where(h1, h2, h3, h4, h5, h6) {
+  color: var(--foreground);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.prose h1 {
+  font-size: clamp(1.75rem, 4vw, 2.125rem);
+}
+.prose h2 {
+  font-size: 1.375rem;
+  letter-spacing: -0.3px;
+}
+.prose :where(h3, h4, h5, h6) {
+  font-size: 1.125rem;
+}
+.prose > * + :where(h2, h3, h4, h5, h6) {
+  margin-block-start: 1.75rem;
+}
+.prose > :where(h2, h3, h4, h5, h6) + * {
+  margin-block-start: 0.625rem;
+}
+.prose .prose-lead {
+  color: var(--foreground);
+}
+.prose a {
+  text-decoration: underline;
+}
+.prose :where(ul, ol) {
+  padding-inline-start: 1.5em;
+}
+.prose ul {
+  list-style: disc;
+}
+.prose ol {
+  list-style: decimal;
+}
+.prose li + li {
+  margin-block-start: 0.25em;
+}
+.prose blockquote {
+  padding-inline-start: 1em;
+  border-inline-start: 2px solid var(--border);
+}
+.prose :not(pre) > code {
+  background: #242729;
+  padding: 0.125em 0.3125em;
+  border-radius: 3px;
+  font-size: 0.9em;
+}
+.prose pre,
 .empty-repo pre {
   background: #1a1c1e;
   border: 1px solid #2c2f32;
@@ -565,12 +604,50 @@ h1 {
   overflow-x: auto;
   font-size: 12px;
   line-height: 1.8;
+}
+.empty-repo pre {
   margin-top: 18px;
 }
-.readme ul {
-  list-style: disc;
-  padding-left: 23px;
-  color: #babdc0;
+.prose pre {
+  max-width: 100%;
+  overflow-wrap: normal;
+}
+.prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.prose :where(th, td) {
+  padding: 0.375em 0.625em;
+  border: 1px solid var(--border);
+  overflow-wrap: normal;
+}
+.mermaid-diagram {
+  min-width: 0;
+  max-width: 100%;
+}
+.diagram-viewport {
+  max-width: 100%;
+  overflow: auto;
+}
+.diagram-viewport:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+.markdown-source {
+  padding: 16px;
+}
+.mermaid-diagram svg {
+  display: block;
+  min-width: 28rem;
+  max-width: none;
+  height: auto;
+}
+.mermaid-diagram details {
+  margin-block-start: 0.625rem;
+}
+.mermaid-diagram summary {
+  cursor: pointer;
 }
 .file-breadcrumb {
   font-size: 13px;
@@ -884,33 +961,37 @@ h1 {
   list-style: disc;
   padding-left: 20px;
 }
-.architecture {
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 28px 20px;
-  text-align: center;
-  margin: 30px 0;
-  color: #c9d0c8;
+.about-page {
+  margin: 0 auto 30px;
+}
+.architecture svg {
+  display: block;
+  width: 100%;
+  max-width: 23rem;
+  height: auto;
+}
+.architecture-nodes {
+  fill: var(--card);
+  stroke: #585c5f;
+}
+.architecture-connectors {
+  fill: none;
+  stroke: #94979c;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.architecture-labels,
+.architecture-details {
+  text-anchor: middle;
+}
+.architecture-labels {
+  fill: var(--foreground);
   font-size: 14px;
+  font-weight: 600;
 }
-.architecture > span {
-  display: block;
-}
-.architecture b {
-  display: block;
-  color: #7d867b;
-  padding: 10px;
-}
-.architecture small {
-  display: block;
-  color: #919a92;
-  font-size: 11px;
-  margin-top: 4px;
-}
-.architecture > div {
-  display: flex;
-  justify-content: center;
-  gap: 60px;
+.architecture-details {
+  fill: #babdc0;
+  font-size: 13px;
 }
 footer {
   display: flex;
@@ -1014,15 +1095,6 @@ footer > a:last-child:not(:first-child) {
   .latest-hash span {
     display: none;
   }
-  .readme {
-    padding: 23px 20px;
-  }
-  .readme h1 {
-    font-size: 26px;
-  }
-  .readme pre {
-    font-size: 11px;
-  }
   .branch-row {
     flex-wrap: wrap;
     padding: 16px 12px;
@@ -1056,9 +1128,6 @@ footer > a:last-child:not(:first-child) {
   }
   .repo-list-item > p {
     font-size: 14px;
-  }
-  .architecture > div {
-    gap: 25px;
   }
 }
 
