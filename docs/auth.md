@@ -48,3 +48,12 @@ hosted verification matrix and rollback. Google presentation defaults off. Once 
 the one native action advertises email or Google and uses Access's provider chooser; it never passes
 a provider-selection hint as identity evidence. Identity lookup remains verified issuer plus subject.
 Distinct-subject linking remains unavailable; email matching does not transfer an account.
+
+## Canonical domain and legacy boundary
+
+Browser authentication uses `https://simplrepos.com` only. The outer Worker rejects
+legacy auth/callback and mutation requests instead of replaying them. The previous
+host is a Git-only execution alias plus safe browser GET redirects, not a second
+browser origin. Host-only cookies are not migrated; restart sign-in on the canonical
+host. Preserve Access app/issuer/audience and verified issuer+subject identity. See
+[the release handoff](release-handoff.md) for additive callback staging and rollback.

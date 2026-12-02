@@ -22,14 +22,34 @@ const repoPath =
 
 /** Runs before Next or any cookie, identity, metadata or provider work. */
 export function routeRequest(request: Request, canonicalOrigin: string): Request | Response {
-  if (canonicalRequest(request, canonicalOrigin)) return request;
+  const canonical = canonicalRequest(request, canonicalOrigin);
   // This is one explicit production compatibility exception, not an origin allowlist.
-  if (canonicalOrigin !== PRODUCTION_ORIGIN || !canonicalRequest(request, LEGACY_ORIGIN))
+  if (
+    !canonical &&
+    (canonicalOrigin !== PRODUCTION_ORIGIN || !canonicalRequest(request, LEGACY_ORIGIN))
+  )
     return unavailable();
   const url = new URL(request.url);
+  // OpenNext reconstructs queries before route handlers. Enforce the existing raw
+  // Git query contract here too, before a bare '?' or encoded key can be normalized.
+  if (gitPath.test(url.pathname)) {
+    const invalidQuery = url.pathname.endsWith("/info/refs")
+      ? !["?service=git-upload-pack", "?service=git-receive-pack"].includes(url.search)
+      : request.url.includes("?");
+    if (invalidQuery)
+      return new Response("Invalid Git request.\n", {
+        status: 400,
+        headers: {
+          "cache-control": "private, no-store",
+          "referrer-policy": "no-referrer",
+          "x-content-type-options": "nosniff",
+        },
+      });
+  }
+  if (canonical) return request;
   if (request.url.includes("#") || request.url.includes("\\")) return unavailable();
   if (gitPath.test(url.pathname)) {
-    // Preserve bytes, method, query (including an empty '?'), cancellation and Basic auth.
+    // Preserve bytes, method, the admitted raw query, cancellation and Basic auth.
     // No network redirect: old credential-manager host entries continue to work.
     const routed = new Request(
       PRODUCTION_ORIGIN + request.url.slice(LEGACY_ORIGIN.length),
@@ -46,7 +66,7 @@ export function routeRequest(request: Request, canonicalOrigin: string): Request
     request.headers.has("authorization") ||
     url.pathname === "/auth" ||
     url.pathname.startsWith("/auth/") ||
-    url.pathname.split("/").some((part) => part.endsWith(".git"))
+    url.pathname.split("/")[2]?.endsWith(".git")
   )
     return unavailable();
   let allowed: string[];

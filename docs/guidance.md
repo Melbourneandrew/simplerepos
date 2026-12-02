@@ -94,7 +94,7 @@ or public-source distribution is implied.
 
 ## Content and safety
 
-Guidance uses only `https://simplerepos.melbourneandrew.com` for first-party
+Guidance uses only `https://simplrepos.com` for first-party
 links. The future social-image-only hostname is intentionally absent. Examples
 use OWNER/REPOSITORY placeholders, never actual tenant identifiers. It covers
 browser OTP versus Git HTTP Basic username/application-token authentication,

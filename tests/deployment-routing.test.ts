@@ -54,6 +54,8 @@ test("legacy browse redirects preserve supported query values and encoded file p
     ["/account?revoked=secret&error=x", "/account"],
     ["/skill.md", "/skill.md"],
     ["/about", "/about"],
+    ["/alice/project/blob/vendor.git?ref=main", "/alice/project/blob/vendor.git?ref=main"],
+    ["/alice/project/tree/vendor.git/src", "/alice/project/tree/vendor.git/src"],
   ];
   for (const [input, output] of cases) {
     const r = response(route(input, { headers: { cookie: "__Host-sr-session=old-session" } }));
@@ -86,7 +88,7 @@ test("legacy callback, mutations, non-GET browsing and unrecognized paths never 
 });
 test("legacy Git is internally normalized with body, Basic auth and cancellation intact; no browser authority", async () => {
   const controller = new AbortController();
-  const incoming = new Request(`${LEGACY_ORIGIN}/alice/project.git/git-receive-pack?`, {
+  const incoming = new Request(`${LEGACY_ORIGIN}/alice/project.git/git-receive-pack`, {
     method: "POST",
     body: "packet bytes",
     signal: controller.signal,
@@ -102,7 +104,7 @@ test("legacy Git is internally normalized with body, Basic auth and cancellation
   });
   const routed = routeRequest(incoming, PRODUCTION_ORIGIN);
   assert.ok(routed instanceof Request);
-  assert.equal(routed.url, `${PRODUCTION_ORIGIN}/alice/project.git/git-receive-pack?`);
+  assert.equal(routed.url, `${PRODUCTION_ORIGIN}/alice/project.git/git-receive-pack`);
   assert.equal(routed.method, "POST");
   assert.equal(routed.headers.get("host"), "simplrepos.com");
   assert.equal(routed.headers.get("authorization"), "Basic fixture");
@@ -112,4 +114,26 @@ test("legacy Git is internally normalized with body, Basic auth and cancellation
   assert.equal(await routed.text(), "packet bytes");
   controller.abort();
   assert.equal(routed.signal.aborted, true);
+});
+
+test("raw Git query rejection precedes framework normalization on both hosts", () => {
+  for (const origin of [PRODUCTION_ORIGIN, LEGACY_ORIGIN])
+    for (const suffix of [
+      "git-upload-pack?",
+      "git-receive-pack?",
+      "git-upload-pack?x=1",
+      "info/refs?%73ervice=git-upload-pack",
+      "info/refs?service=git-upload-pack&",
+      "info/refs?service=git-upload-pack&service=git-upload-pack",
+    ])
+      assert.equal(
+        response(
+          route(
+            `/alice/project.git/${suffix}`,
+            { method: suffix.startsWith("info") ? "GET" : "POST" },
+            origin,
+          ),
+        ).status,
+        400,
+      );
 });
