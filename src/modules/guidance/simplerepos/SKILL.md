@@ -8,14 +8,14 @@ description: Use SimpleRepos to create repositories and clone, fetch, or push Gi
 
 > Simple Git repository hosting for code, branches, commits, and READMEs. Use this guidance when working with SimpleRepos repositories, browser accounts, or Git HTTPS credentials.
 
-The canonical origin is https://simplerepos.melbourneandrew.com. This is public, installation-wide guidance, not tenant data, a repository listing, an authentication grant, or publication of the SimpleRepos application source. Repository visibility and owner authorization still apply. Never put tokens, cookies, email addresses, private repository names, or private file contents into public guidance.
+The canonical origin is https://simplrepos.com. This is public, installation-wide guidance, not tenant data, a repository listing, an authentication grant, or publication of the SimpleRepos application source. Repository visibility and owner authorization still apply. Never put tokens, cookies, email addresses, private repository names, or private file contents into public guidance.
 
 Browser sign-in uses Cloudflare Access email One-time PIN (OTP) at the login flow; it is not a Git password. Complete account setup and choose a username before creating repositories. In Account, issue an application token for Git HTTPS. Tokens expire after 30 days and may be revoked sooner. They grant owner-wide access, including reading private repositories and writing owned repositories; they are not scoped to a single repository. Treat them as secrets and revoke compromised tokens. Browser sessions, Access assertions, and OTP codes do not authenticate Git.
 
 Use ordinary Git over HTTPS. Replace OWNER and REPOSITORY below with the actual owner username and repository name. Copy the repository's clone URL; never embed a token in a remote URL, script, log, or committed file. When Git prompts for HTTP Basic credentials, supply your SimpleRepos username and application token as the password. Use a trusted Git credential manager rather than a plaintext credential file.
 
 ```sh
-git clone https://simplerepos.melbourneandrew.com/OWNER/REPOSITORY.git
+git clone https://simplrepos.com/OWNER/REPOSITORY.git
 cd REPOSITORY
 git fetch origin
 git push origin HEAD
@@ -31,20 +31,20 @@ To install this standalone Agent Skill, choose the skill directory supported by 
 
 ```sh
 mkdir -p simplerepos
-curl --fail --silent --show-error https://simplerepos.melbourneandrew.com/SKILL.md -o simplerepos/SKILL.md
+curl --fail --silent --show-error https://simplrepos.com/SKILL.md -o simplerepos/SKILL.md
 ```
 
 Review the downloaded text before enabling it and follow your agent's skill-discovery instructions. This installs guidance only, not a Git credential or the private application source. `/llms.txt`, `/skill.md`, and `/SKILL.md` return the same UTF-8 Markdown bytes; the capitalized path is a direct alias, not a redirect. Required Skill frontmatter precedes the H1, deliberately favoring identical documents over strict llms.txt H1-first ordering.
 
 ## Service links
 
-- [SimpleRepos home](https://simplerepos.melbourneandrew.com/): Browse repositories permitted by your access.
-- [Sign in](https://simplerepos.melbourneandrew.com/login): Start browser email OTP sign-in, not Git authentication.
-- [New repository](https://simplerepos.melbourneandrew.com/new): Create a repository after account setup, subject to quotas.
-- [Account](https://simplerepos.melbourneandrew.com/account): Manage your account and Git application token when live integration is enabled.
-- [About](https://simplerepos.melbourneandrew.com/about): Service information and limits when live integration is enabled.
-- [Agent guidance](https://simplerepos.melbourneandrew.com/llms.txt): The same public document for website discovery.
-- [Installable Skill](https://simplerepos.melbourneandrew.com/SKILL.md): Save as simplerepos/SKILL.md in your agent's skill directory.
+- [SimpleRepos home](https://simplrepos.com/): Browse repositories permitted by your access.
+- [Sign in](https://simplrepos.com/login): Start browser email OTP sign-in, not Git authentication.
+- [New repository](https://simplrepos.com/new): Create a repository after account setup, subject to quotas.
+- [Account](https://simplrepos.com/account): Manage your account and Git application token when live integration is enabled.
+- [About](https://simplrepos.com/about): Service information and limits when live integration is enabled.
+- [Agent guidance](https://simplrepos.com/llms.txt): The same public document for website discovery.
+- [Installable Skill](https://simplrepos.com/SKILL.md): Save as simplerepos/SKILL.md in your agent's skill directory.
 
 ## Optional
 

@@ -12,7 +12,7 @@ const mode = process.argv[3] ?? "email";
 if (!["email", "chooser"].includes(mode)) throw Error("Expected email or chooser mode");
 const signInLabel = mode === "chooser" ? "Continue with email or Google" : "Continue with email";
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error("Invalid local port");
-const host = "simplerepos.melbourneandrew.com",
+const host = "simplrepos.com",
   origin = `https://${host}`;
 const evidence = await mkdtemp("/tmp/simplerepos-ux-");
 const browser = await chromium.launch({

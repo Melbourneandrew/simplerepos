@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { canonicalRequest, protectResponse } from "../src/modules/deployment/http";
 
-const origin = "https://simplerepos.melbourneandrew.com";
+const origin = "https://simplrepos.com";
 test("canonical host gate rejects alternate hosts before cookies or provider requests", () => {
   assert.equal(canonicalRequest(new Request(origin), origin), true);
   for (const url of [
-    "http://simplerepos.melbourneandrew.com",
+    "http://simplrepos.com",
     "https://simplerepos.example.workers.dev",
-    "https://simplrepos.com",
+    "https://simplerepos.melbourneandrew.com",
   ])
     assert.equal(canonicalRequest(new Request(url), origin), false);
   assert.equal(

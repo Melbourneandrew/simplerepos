@@ -32,7 +32,7 @@
   ],
   "vars": {
     "ACCESS_GOOGLE_CHOOSER_VERIFIED": "false",
-    "CANONICAL_ORIGIN": "https://simplerepos.melbourneandrew.com",
+    "CANONICAL_ORIGIN": "https://simplrepos.com",
     "ACCESS_TEAM_DOMAIN": "black-meadow-61da.cloudflareaccess.com",
     "ACCESS_AUD": "df2d7f0bd8d9658fd7e82bcd602b567afeb0a79df4127f9e28f2b7964ba21c51",
     "ARTIFACTS_ACCOUNT_ID": "e257374af7c5cd7179f4b237dd28c5c7",

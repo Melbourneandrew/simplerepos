@@ -16,7 +16,7 @@ const state = process.argv[2],
 if (!/^\/tmp\/simplerepos-local-[a-zA-Z0-9_-]+$/.test(state ?? ""))
   throw Error("Pass a disposable local persistence directory");
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error("Invalid local port");
-const origin = "https://simplerepos.melbourneandrew.com";
+const origin = "https://simplrepos.com";
 const temp = await mkdtemp("/tmp/simplerepos-row-fixtures-");
 const evidence = await mkdtemp("/tmp/simplerepos-row-evidence-");
 const suffix = randomBytes(5).toString("hex");
@@ -65,7 +65,7 @@ try {
   browser = await chromium.launch({
     args: [
       "--no-proxy-server",
-      `--host-resolver-rules=MAP simplerepos.melbourneandrew.com 127.0.0.1:${port}, MAP * ~NOTFOUND`,
+      `--host-resolver-rules=MAP simplrepos.com 127.0.0.1:${port}, MAP * ~NOTFOUND`,
     ],
   });
   for (const viewport of [

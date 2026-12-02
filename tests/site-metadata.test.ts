@@ -14,6 +14,6 @@ test("approved social PNG is exact, 1200x630 and metadata uses the functional fi
   );
   const serialized = JSON.stringify(siteMetadata);
   assert.match(serialized, /summary_large_image/);
-  assert.match(serialized, /https:\/\/simplerepos.melbourneandrew.com\/remote-origin.png/);
-  assert.doesNotMatch(serialized, /simplrepos\.com/);
+  assert.match(serialized, /https:\/\/simplrepos.com\/remote-origin.png/);
+  assert.doesNotMatch(serialized, /melbourneandrew/);
 });

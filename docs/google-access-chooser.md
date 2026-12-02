@@ -1,5 +1,10 @@
 # Staged Google and email Access chooser
 
+The canonical-domain release uses `https://simplrepos.com`. The coordinator appends
+`simplrepos.com/auth/callback` to the same Access app without replacing its previous
+destination or changing providers/policy/audience. Historical observations below
+retain their original hostname. See [release handoff](release-handoff.md).
+
 ## Shipped boundary
 
 The only production code change is server-rendered presentation. `ACCESS_GOOGLE_CHOOSER_VERIFIED`

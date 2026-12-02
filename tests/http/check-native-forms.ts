@@ -13,7 +13,7 @@ if (!state?.startsWith("/tmp/simplerepos-local-"))
   throw Error("Pass explicit local-only persistence directory");
 const port = Number(process.argv[3] ?? 8789);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error("Invalid local port");
-const host = "simplerepos.melbourneandrew.com",
+const host = "simplrepos.com",
   origin = `https://${host}`;
 const temp = await mkdtemp(join(tmpdir(), "simplerepos-native-"));
 const suffix = randomBytes(6).toString("hex"),
@@ -157,6 +157,7 @@ try {
       undefined,
       "null",
       "https://evil.example",
+      "https://simplerepos.melbourneandrew.com",
       `${origin}.evil.example`,
       `${origin}:444`,
     ]) {

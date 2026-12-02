@@ -16,7 +16,7 @@ const state = process.argv[2],
 if (!/^\/tmp\/simplerepos-local-[a-zA-Z0-9_-]+$/.test(state ?? ""))
   throw Error("Pass explicit local persistence directory");
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error("Invalid local port");
-const origin = "https://simplerepos.melbourneandrew.com";
+const origin = "https://simplrepos.com";
 const suffix = randomBytes(4).toString("hex"),
   owner = `account-${suffix}-${"x".repeat(22)}`,
   empty = `empty-${suffix}`,
@@ -40,7 +40,7 @@ async function sql(text: string) {
 const browser = await chromium.launch({
   args: [
     "--no-proxy-server",
-    `--host-resolver-rules=MAP simplerepos.melbourneandrew.com 127.0.0.1:${port}, MAP * ~NOTFOUND`,
+    `--host-resolver-rules=MAP simplrepos.com 127.0.0.1:${port}, MAP * ~NOTFOUND`,
   ],
 });
 try {

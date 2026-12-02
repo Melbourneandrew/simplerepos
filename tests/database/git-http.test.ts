@@ -10,13 +10,18 @@ import { test } from "node:test";
 import { Effect } from "effect";
 import { makePersistence } from "../../src/modules/database/persistence";
 import { makeRepositoryMetadata } from "../../src/modules/database/repository-metadata";
+import {
+  LEGACY_ORIGIN,
+  PRODUCTION_ORIGIN,
+  routeRequest,
+} from "../../src/modules/deployment/routing";
 import { makeGitCredentials } from "../../src/modules/git/credentials";
 import { makeGitExchange } from "../../src/modules/git/exchange";
 import { makeInitialization } from "../../src/modules/git/initialization";
 import { makeGitPolicy, policyErrorResponse } from "../../src/modules/git/policy";
 import { localD1 } from "./local-d1";
 
-const canonical = "https://simplerepos.example";
+const canonical = PRODUCTION_ORIGIN;
 const config = { accountId: "a".repeat(32), namespace: "simplerepos" };
 const gitEnv = {
   ...process.env,
@@ -50,9 +55,16 @@ function git(
     child.stdin?.end(body);
   });
 }
-test("real Git clones, fetches and pushes through policy/exchange with primary D1 and durable defaults", {
-  timeout: 60000,
-}, async () => {
+for (const incomingOrigin of [PRODUCTION_ORIGIN, LEGACY_ORIGIN])
+  test(
+    `real Git clone/fetch/push and isolation through host gate: ${incomingOrigin}`,
+    {
+      timeout: 60000,
+    },
+    () => gitIntegration(incomingOrigin),
+  );
+
+async function gitIntegration(incomingOrigin: string) {
   const directory = await mkdtemp(join(tmpdir(), "simplerepos-http-")),
     f = await localD1();
   const tasks: Promise<unknown>[] = [],
@@ -185,14 +197,13 @@ test("real Git clones, fetches and pushes through policy/exchange with primary D
       const headers = new Headers();
       for (const [key, value] of Object.entries(req.headers))
         if (value !== undefined) headers.set(key, Array.isArray(value) ? value.join(",") : value);
-      // Test-only HTTP bridge substitutes the canonical HTTPS authority. The actual
-      // policy still checks it; direct unit tests cover alternate-host rejection.
-      headers.set("host", new URL(canonical).host);
+      // Test-only loopback bridge supplies each real HTTPS authority to the production gate.
+      headers.set("host", new URL(incomingOrigin).host);
       const controller = new AbortController();
       res.on("close", () => {
         if (!res.writableEnded) controller.abort();
       });
-      const request = new Request(`${canonical}${req.url}`, {
+      const incoming = new Request(`${incomingOrigin}${req.url}`, {
         method: req.method,
         headers,
         body:
@@ -201,6 +212,8 @@ test("real Git clones, fetches and pushes through policy/exchange with primary D
         ...(req.method === "POST" ? { duplex: "half" } : {}),
       });
       try {
+        const request = routeRequest(incoming, canonical);
+        assert.ok(request instanceof Request, "Git must not redirect or bypass policy");
         const response = await exchange(
           request,
           policy.authorize(request),
@@ -339,4 +352,4 @@ test("real Git clones, fetches and pushes through policy/exchange with primary D
     await f.dispose();
     await rm(directory, { recursive: true, force: true });
   }
-});
+}

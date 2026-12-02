@@ -1,8 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 
-export const AGENT_PROMPT =
-  "Follow https://simplerepos.melbourneandrew.com/skill.md to connect to Simple Repos.";
+export const AGENT_PROMPT = "Follow https://simplrepos.com/skill.md to connect to Simple Repos.";
 export function AgentPrompt() {
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
