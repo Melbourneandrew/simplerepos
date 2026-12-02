@@ -10,7 +10,7 @@ import { join } from "node:path";
 const state = process.argv[2];
 if (!state?.startsWith("/tmp/simplerepos-local-"))
   throw Error("Pass the explicit /tmp/simplerepos-local-* persistence directory");
-const host = "simplerepos.melbourneandrew.com",
+const host = "simplrepos.com",
   port = Number(process.argv[3] ?? 8787);
 const token = randomBytes(32).toString("hex"),
   otherToken = randomBytes(32).toString("hex"),
@@ -171,7 +171,7 @@ try {
   assert.deepEqual(image.bytes, await readFile("public/remote-origin.png"));
   assert.match(
     home.bytes.toString(),
-    /property="og:image" content="https:\/\/simplerepos.melbourneandrew.com\/remote-origin.png"/,
+    /property="og:image" content="https:\/\/simplrepos.com\/remote-origin.png"/,
   );
   assert.match(home.bytes.toString(), /name="twitter:card" content="summary_large_image"/);
   const denied = await http(`/${owner}/${privateName}/raw?rev=${"a".repeat(40)}&path=README.md`);

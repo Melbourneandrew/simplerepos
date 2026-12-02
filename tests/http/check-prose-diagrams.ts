@@ -10,7 +10,7 @@ import { chromium, expect } from "@playwright/test";
 
 const port = Number(process.argv[2] ?? 8799);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error("Invalid local port");
-const host = "simplerepos.melbourneandrew.com",
+const host = "simplrepos.com",
   origin = `https://${host}`;
 const evidence = await mkdtemp("/tmp/simplerepos-prose-evidence-");
 const browser = await chromium.launch({

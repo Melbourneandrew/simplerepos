@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 
-const origin = "https://simplerepos.melbourneandrew.com";
+const origin = "https://simplrepos.com";
 const image = {
   url: `${origin}/remote-origin.png`,
   width: 1200,
   height: 630,
   alt: "Simple Repos — public and private Git hosting",
 };
-/** The approved image contains future branding; functional URLs stay first-party. */
+/** The approved artwork and functional URLs use the canonical production domain. */
 export const siteMetadata: Metadata = {
   metadataBase: new URL(origin),
   title: { default: "Simple Repos", template: "%s · Simple Repos" },

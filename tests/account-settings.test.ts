@@ -63,10 +63,7 @@ test("stored UTC dates and exact expiry milliseconds are not localized or rounde
     assert.equal(utcCredentialDate(value), undefined);
 });
 test("agent prompt is fixed public guidance with an always selectable SSR fallback", () => {
-  assert.equal(
-    AGENT_PROMPT,
-    "Follow https://simplerepos.melbourneandrew.com/skill.md to connect to Simple Repos.",
-  );
+  assert.equal(AGENT_PROMPT, "Follow https://simplrepos.com/skill.md to connect to Simple Repos.");
   const html = renderToStaticMarkup(createElement(AgentPrompt));
   assert.ok(html.includes(AGENT_PROMPT));
   assert.match(html, /Copy agent prompt/);

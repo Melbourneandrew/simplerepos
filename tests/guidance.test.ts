@@ -75,7 +75,7 @@ test("guidance links use the canonical host, with safe Git and installation inst
   const links = [...guidanceMarkdown.matchAll(/\[[^\]]+\]\((https:\/\/[^)]+)\)/g)].map(
     (match) => new URL(match[1]),
   );
-  const firstParty = links.filter((url) => url.hostname === "simplerepos.melbourneandrew.com");
+  const firstParty = links.filter((url) => url.hostname === "simplrepos.com");
   assert.deepEqual(
     firstParty.map((url) => url.pathname),
     ["/", "/login", "/new", "/account", "/about", "/llms.txt", "/SKILL.md"],
@@ -85,10 +85,7 @@ test("guidance links use the canonical host, with safe Git and installation inst
     assert.equal(url.password, "");
     assert.equal(url.search, "");
   }
-  assert.match(
-    guidanceMarkdown,
-    /git clone https:\/\/simplerepos\.melbourneandrew\.com\/OWNER\/REPOSITORY\.git/,
-  );
+  assert.match(guidanceMarkdown, /git clone https:\/\/simplrepos\.com\/OWNER\/REPOSITORY\.git/);
   assert.match(guidanceMarkdown, /git fetch origin/);
   assert.match(guidanceMarkdown, /git push origin HEAD/);
   assert.match(guidanceMarkdown, /30 days/);
@@ -96,7 +93,7 @@ test("guidance links use the canonical host, with safe Git and installation inst
   assert.match(guidanceMarkdown, /60-second/);
   assert.match(guidanceMarkdown, /Never blindly replay/);
   assert.match(guidanceMarkdown, /git ls-remote origin/);
-  assert.doesNotMatch(guidanceMarkdown, /simplrepos\.com|git\.example\.com|sr_[a-f0-9]{64}|@/);
+  assert.doesNotMatch(guidanceMarkdown, /melbourneandrew|git\.example\.com|sr_[a-f0-9]{64}|@/);
 });
 
 test("route runtime dependency boundary contains only public constants and native Response", () => {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
-const origin = "https://simplerepos.melbourneandrew.com";
+const origin = "https://simplrepos.com";
 const source = process.argv[2],
   version = process.argv[3];
 if (!/^[a-f0-9]{40}$/.test(source ?? "") || !version)
@@ -37,10 +37,7 @@ assert.deepEqual(
 const home = await check("/");
 assert.match(home.headers.get("cache-control") ?? "", /private.*no-store/);
 const html = await home.text();
-assert.match(
-  html,
-  /property="og:image" content="https:\/\/simplerepos.melbourneandrew.com\/remote-origin.png"/,
-);
+assert.match(html, /property="og:image" content="https:\/\/simplrepos.com\/remote-origin.png"/);
 assert.doesNotMatch(html, /Account services are temporarily unavailable|Temporarily unavailable/);
 const about = await check("/about");
 assert.match(await about.text(), /id="system-design"/);
