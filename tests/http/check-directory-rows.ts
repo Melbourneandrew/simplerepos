@@ -149,7 +149,7 @@ try {
     await page.getByRole("link", { name: "Next page", exact: true }).click();
     await expect(page.locator(".repo-row")).toHaveCount(4);
     await expect(page.locator('.topnav [aria-current="page"]')).toHaveText("All Repositories");
-    await page.getByRole("link", { name: "First page", exact: true }).click();
+    await page.getByRole("link", { name: "Previous page", exact: true }).click();
     await expect(page.locator(".repo-row")).toHaveCount(50);
     await page.getByRole("textbox", { name: "Search repositories", exact: true }).fill("repo-01");
     await page.getByRole("button", { name: "Search", exact: true }).click();
