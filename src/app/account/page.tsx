@@ -41,11 +41,13 @@ export default async function Account({
             </button>
           </form>
         </header>
+        <AgentPrompt />
         <section className="account-section" aria-labelledby="git-credentials">
           <h2 id="git-credentials">Git credentials</h2>
           <p>
-            Credentials expire after 30 days and authorize your repositories. Browser sign-out does
-            not revoke them. Limit: 10 active and 20 new credentials per UTC hour.
+            Tokens authorize Git access across all repositories you own and expire after 30 days.
+            Browser sign-out does not revoke them. Limit: 10 active and 20 new credentials per UTC
+            hour.
           </p>
           {query.error ? (
             <p role="alert">
@@ -73,13 +75,9 @@ export default async function Account({
           <IssueForm requestKey={randomToken()} />
           <p>
             For Git HTTPS, enter <code>{context.viewer.username}</code> as username and your
-            credential as the password. If the one-time value is lost, revoke and issue another.
+            one-time token as the password. The ID above is not the token. See the{" "}
+            <a href="/about#git-https">Git HTTPS guide</a> for safe storage and recovery.
           </p>
-        </section>
-        <section className="account-section" aria-labelledby="agent-setup">
-          <h2 id="agent-setup">Connect an agent</h2>
-          <p>Give your agent the setup instructions without sharing credentials in the prompt.</p>
-          <AgentPrompt />
         </section>
       </section>
     </Shell>

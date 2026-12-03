@@ -67,6 +67,7 @@ try {
           "Why",
           "System design",
           "Limits and recovery",
+          "Git over HTTPS",
           "Agent guidance",
         ]);
         await expect(article.locator("#system-design")).toHaveText("System design");

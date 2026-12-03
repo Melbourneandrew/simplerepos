@@ -1441,7 +1441,7 @@ textarea {
   border-radius: 6px;
 }
 .account-table-scroll:focus-visible,
-.credential-id summary:focus-visible {
+.credential-date summary:focus-visible {
   outline: 2px solid var(--foreground);
   outline-offset: 2px;
 }
@@ -1479,12 +1479,65 @@ textarea {
   white-space: nowrap;
   font-size: 12px;
 }
-.account-table time span {
-  display: block;
-}
-.credential-id summary {
-  cursor: pointer;
+.credential-id-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   white-space: nowrap;
+}
+.credential-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.credential-copy:hover:not(:disabled) {
+  color: var(--foreground);
+  border-color: var(--border);
+}
+.credential-copy:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.credential-copy-feedback {
+  font-size: 12px;
+  font-weight: 400;
+  white-space: normal;
+  max-width: 24ch;
+}
+.credential-date summary {
+  font-size: 12px;
+  cursor: pointer;
+  list-style: none;
+  white-space: nowrap;
+  width: 18ch;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.credential-date summary::-webkit-details-marker {
+  display: none;
+}
+.credential-date-precision {
+  display: none;
+  width: 18ch;
+  margin-top: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+  user-select: text;
+}
+.credential-date summary:hover .credential-date-precision,
+.credential-date summary:focus-visible .credential-date-precision,
+.credential-date[open] .credential-date-precision {
+  display: block;
 }
 .credential-full-id {
   display: block;
@@ -1514,8 +1567,7 @@ textarea {
   border: 1px solid var(--border);
   border-radius: 6px;
 }
-.credential-issue .notice textarea,
-.agent-prompt textarea {
+.credential-issue .notice textarea {
   display: block;
   width: 100%;
   min-width: 0;
@@ -1539,18 +1591,45 @@ textarea {
   border: 1px dashed var(--border);
   border-radius: 6px;
 }
-.agent-prompt {
-  max-width: 680px;
+.account-heading-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
 }
-.agent-prompt > label {
-  display: block;
-  margin: 16px 0 8px;
-  font-weight: 500;
+.account-heading-row h2 {
+  margin: 0;
 }
-.agent-prompt .field-note {
-  margin-top: 8px;
+.agent-prompt .agent-prompt-text {
+  max-width: none;
+  margin-bottom: 0;
+  user-select: text;
+  overflow-wrap: anywhere;
 }
 .copy-feedback {
-  min-height: 1.6em;
   margin-top: 8px;
+  font-size: 12px;
+}
+.about-attribution {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  margin-top: 32px;
+  padding-top: 16px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.about-attribution nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.credential-full-id:focus,
+.agent-prompt-text:focus {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
 }
