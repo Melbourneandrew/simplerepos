@@ -1188,6 +1188,36 @@ footer > a:last-child:not(:first-child) {
   gap: 8px;
   min-width: 0;
 }
+.directory-pagination {
+  display: flex;
+  justify-content: center;
+  margin: 16px 0;
+}
+.directory-pagination > a,
+.directory-pagination > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.directory-pagination > a {
+  color: #58a6ff;
+  text-decoration: none;
+}
+.directory-pagination > a:hover {
+  border-color: var(--border);
+}
+.directory-pagination > span {
+  color: var(--muted-foreground);
+}
+.directory-pagination svg {
+  flex-shrink: 0;
+}
 .live-input,
 textarea {
   border: 1px solid var(--border);

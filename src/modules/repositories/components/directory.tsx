@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import Link from "next/link";
 import { browserContext } from "../../layout/server";
 import { Shell, Unavailable } from "../../layout/shell";
+import { DirectoryPagination } from "./directory-pagination";
 import { DirectoryRow } from "./directory-row";
 export async function Directory({
   query = "",
@@ -101,15 +102,15 @@ export async function Directory({
               </section>
             )}
           </div>
-          {result.page.next ? (
-            <Link href={`${path}?${params}&cursor=${encodeURIComponent(result.page.next)}`}>
-              Next page
-            </Link>
-          ) : null}
-          {cursor ? (
-            <p>
-              <Link href={`${path}?${params}`}>First page</Link>
-            </p>
+          {result.page.repositories.length ? (
+            <DirectoryPagination
+              previousHref={cursor ? `${path}?${params}` : undefined}
+              nextHref={
+                result.page.next
+                  ? `${path}?${params}&cursor=${encodeURIComponent(result.page.next)}`
+                  : undefined
+              }
+            />
           ) : null}
         </>
       )}

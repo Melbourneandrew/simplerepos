@@ -146,14 +146,118 @@ try {
     await expect(page.locator(".repo-row-visibility").filter({ hasText: "Private" })).toHaveCount(
       0,
     );
-    await page.getByRole("link", { name: "Next page", exact: true }).click();
+    // Keep a nonempty literal filter throughout both directions; no JavaScript navigation.
+    await page.getByRole("textbox", { name: "Search repositories", exact: true }).fill("fixture-");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    const firstRows = await page
+      .locator(".repo-row-title")
+      .evaluateAll((links) => links.map((a) => a.getAttribute("href")));
+    const pager = page.getByRole("navigation", { name: "Pagination", exact: true });
+    const next = pager.getByRole("link", { name: "Next page", exact: true });
+    await expect(pager.locator('span[aria-disabled="true"]')).toHaveText("Previous");
+    await expect(
+      pager.locator('span[aria-disabled="true"] a, span[aria-disabled="true"][tabindex], button'),
+    ).toHaveCount(0);
+    await expect(next).toHaveText("Next");
+    await expect(next).toHaveAttribute("rel", "next");
+    const nextUrl = await next.getAttribute("href");
+    assert.ok(nextUrl);
+    const cursor = new URL(nextUrl, origin).searchParams.get("cursor");
+    assert.ok(cursor);
+    assert.equal(new URL(nextUrl, origin).searchParams.get("q"), "fixture-");
+    const styles = await next.evaluate((el) => {
+      const s = getComputedStyle(el),
+        svg = el.querySelector("svg");
+      return {
+        font: s.fontSize,
+        line: s.lineHeight,
+        padding: s.padding,
+        border: s.borderTopWidth,
+        borderColor: s.borderTopColor,
+        radius: s.borderRadius,
+        gap: s.gap,
+        color: s.color,
+        width: svg?.getBoundingClientRect().width,
+        height: svg?.getBoundingClientRect().height,
+      };
+    });
+    assert.deepEqual(styles, {
+      font: "14px",
+      line: "20px",
+      padding: "5px 10px",
+      border: "1px",
+      borderColor: "rgba(0, 0, 0, 0)",
+      radius: "6px",
+      gap: "4px",
+      color: "rgb(88, 166, 255)",
+      width: 16,
+      height: 16,
+    });
+    assert.equal(await pager.evaluate((el) => getComputedStyle(el).marginTop), "16px");
+    assert.equal(await pager.evaluate((el) => getComputedStyle(el).marginBottom), "16px");
+    assert.equal(
+      await pager.locator("span").evaluate((el) => getComputedStyle(el).color),
+      "rgb(148, 151, 156)",
+    );
+    const navBox = await pager.boundingBox(),
+      firstBox = await pager.locator(":scope > span").boundingBox(),
+      lastBox = await next.boundingBox();
+    assert.ok(navBox && firstBox && lastBox);
+    assert.ok(
+      Math.abs((firstBox.x + lastBox.x + lastBox.width) / 2 - (navBox.x + navBox.width / 2)) < 1,
+    );
+    await next.hover();
+    assert.notEqual(
+      await next.evaluate((el) => getComputedStyle(el).borderTopColor),
+      "rgba(0, 0, 0, 0)",
+    );
+    await page.mouse.move(0, 0);
+    // Start at the final row link; Tab must skip disabled Previous and focus Next.
+    await page.locator(".repo-row-metadata a").last().focus();
+    await page.keyboard.press("Tab");
+    await expect(next).toBeFocused();
+    assert.equal(await next.evaluate((el) => getComputedStyle(el).outlineWidth), "2px");
+    assert.equal(await next.evaluate((el) => getComputedStyle(el).outlineStyle), "solid");
+    await page.screenshot({ path: join(evidence, `${viewport.width}-pager-first.png`) });
+    await page.keyboard.press("Enter");
     await expect(page.locator(".repo-row")).toHaveCount(4);
-    await expect(page.locator('.topnav [aria-current="page"]')).toHaveText("All Repositories");
-    await page.getByRole("link", { name: "First page", exact: true }).click();
+    const lastRows = await page
+      .locator(".repo-row-title")
+      .evaluateAll((links) => links.map((a) => a.getAttribute("href")));
+    assert.equal(new Set([...firstRows, ...lastRows]).size, 54);
+    await expect(pager.locator('span[aria-disabled="true"]')).toHaveText("Next");
+    const previous = pager.getByRole("link", { name: "Previous page", exact: true });
+    await expect(previous).toHaveText("Previous");
+    await expect(previous).toHaveAttribute("rel", "prev");
+    await expect(previous).toHaveAttribute("href", "/?q=fixture-");
+    await page.locator(".repo-row-metadata a").last().focus();
+    await page.keyboard.press("Tab");
+    await expect(previous).toBeFocused();
+    await page.screenshot({ path: join(evidence, `${viewport.width}-pager-last.png`) });
+    await page.keyboard.press("Enter");
     await expect(page.locator(".repo-row")).toHaveCount(50);
+    assert.equal(new URL(page.url()).searchParams.get("cursor"), null);
+    assert.equal(new URL(page.url()).searchParams.get("q"), "fixture-");
+    assert.deepEqual(
+      await page
+        .locator(".repo-row-title")
+        .evaluateAll((links) => links.map((a) => a.getAttribute("href"))),
+      firstRows,
+    );
+    // Existing query and owner/scope bindings still reject cross-view cursor reuse.
+    for (const path of [
+      `/?q=repo-01&cursor=${encodeURIComponent(cursor)}`,
+      `/${owner}?q=fixture-&cursor=${encodeURIComponent(cursor)}`,
+    ]) {
+      await page.goto(origin + path);
+      await expect(page.getByRole("heading", { name: "Temporarily unavailable" })).toBeVisible();
+      await expect(pager).toHaveCount(0);
+    }
+    await page.goto(`${origin}/?q=fixture-`);
     await page.getByRole("textbox", { name: "Search repositories", exact: true }).fill("repo-01");
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await expect(page.locator(".repo-row")).toHaveCount(6);
+    await expect(pager).toHaveCount(0);
     await expect(page.locator(".repo-row-description").first()).toHaveText("w".repeat(180));
     assert.equal(
       await page.evaluate(
@@ -161,7 +265,11 @@ try {
       ),
       true,
     );
+    await page.goto(`${origin}/?q=no-such-repository-${suffix}`);
+    await expect(page.getByRole("heading", { name: "No repositories found" })).toBeVisible();
+    await expect(pager).toHaveCount(0);
     await inspect(`/${owner}`, 9, null, "owner-anonymous");
+    await expect(pager).toHaveCount(0);
     await context.addCookies([
       {
         name: "__Host-sr-session",
@@ -172,7 +280,13 @@ try {
         sameSite: "Lax",
       },
     ]);
+    for (const path of [nextUrl, `/?scope=mine&q=fixture-&cursor=${encodeURIComponent(cursor)}`]) {
+      await page.goto(origin + path);
+      await expect(page.getByRole("heading", { name: "Temporarily unavailable" })).toBeVisible();
+      await expect(pager).toHaveCount(0);
+    }
     await inspect("/?scope=mine", 10, "Your Repositories", "mine");
+    await expect(pager).toHaveCount(0);
     await expect(page.locator(".repo-row-visibility").filter({ hasText: "Private" })).toHaveCount(
       1,
     );
@@ -182,9 +296,11 @@ try {
     await page.getByRole("button", { name: "Search", exact: true }).click();
     assert.equal(new URL(page.url()).searchParams.get("scope"), "mine");
     await expect(page.locator(".repo-row")).toHaveCount(1);
+    await expect(pager).toHaveCount(0);
     await expect(page.locator(".repo-row-description")).toHaveCount(0);
     await expect(page.locator(".repo-row-visibility")).toHaveText("Private");
     await inspect(`/${owner}`, 10, null, "owner-signed-in");
+    await expect(pager).toHaveCount(0);
     await inspect("/", 50, "All Repositories", "all-signed-in");
     await expect(page.locator(".repo-row-visibility").filter({ hasText: "Private" })).toHaveCount(
       0,
