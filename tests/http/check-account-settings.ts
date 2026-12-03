@@ -72,7 +72,6 @@ try {
       viewport,
       ignoreHTTPSErrors: true,
       javaScriptEnabled: false,
-      hasTouch: viewport.width < 600,
     });
     await context.route("**/*", (route) =>
       new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
@@ -120,7 +119,10 @@ try {
       ),
     );
     const firstDate = page.locator(".credential-date summary").first();
-    const precision = firstDate.locator(".credential-date-precision");
+    const precision = page
+      .locator(".credential-date")
+      .first()
+      .locator(".credential-date-precision");
     await expect(firstDate).toHaveAccessibleName(/Issued: 2026-11-30 23:59:59.000 UTC/);
     assert.equal(
       await firstDate.locator("time").evaluate((el) => getComputedStyle(el).whiteSpace),
@@ -136,34 +138,40 @@ try {
     await page.keyboard.press("Shift+Tab");
     await expect(precision).toBeVisible();
     assert.equal(await firstDate.evaluate((el) => getComputedStyle(el).outlineWidth), "2px");
-    if (viewport.width < 600) await firstDate.tap();
-    else await firstDate.click();
+    await firstDate.click();
     await expect(page.locator(".credential-date").first()).toHaveAttribute("open", "");
     await expect(precision).toHaveText("Issued: 2026-11-30 23:59:59.000 UTC");
     await precision.scrollIntoViewIfNeeded();
     const preciseBox = await precision.boundingBox();
     assert.ok(preciseBox && preciseBox.x >= 0 && preciseBox.x + preciseBox.width <= viewport.width);
-    // Native named disclosures work with touch and no JS, showing only one opened date.
+    // Pointer/keyboard checks use a mouse context; touch is exercised separately below.
     const secondDate = page.locator(".credential-date summary").nth(1);
     await secondDate.hover();
     await expect(precision).toBeVisible();
-    const secondPrecision = secondDate.locator(".credential-date-precision");
+    const secondPrecision = page
+      .locator(".credential-date")
+      .nth(1)
+      .locator(".credential-date-precision");
     await expect(secondPrecision).toBeVisible();
     const pinnedBox = await precision.boundingBox(),
       hoveredBox = await secondPrecision.boundingBox();
     assert.ok(pinnedBox && hoveredBox && pinnedBox.x + pinnedBox.width <= hoveredBox.x);
     assert.equal(await precision.evaluate((el) => getComputedStyle(el).position), "static");
-    await secondPrecision.hover();
+    assert.ok(hoveredBox.y >= 0 && hoveredBox.y + hoveredBox.height <= viewport.height);
+    // Move the pointer through the preview, rather than asking Playwright to scroll it again.
+    await page.mouse.move(
+      hoveredBox.x + hoveredBox.width / 2,
+      hoveredBox.y + hoveredBox.height / 2,
+      { steps: 5 },
+    );
     await expect(secondPrecision).toBeVisible();
 
-    if (viewport.width < 600) await secondDate.tap();
-    else await secondDate.click();
+    await secondDate.click();
     await expect(page.locator(".credential-date[open]")).toHaveCount(1);
-    await expect(secondDate.locator(".credential-date-precision")).toHaveText(
+    await expect(secondPrecision).toHaveText(
       `Expires: ${new Date(expires).toISOString().replace("T", " ").replace("Z", " UTC")}`,
     );
-    if (viewport.width < 600) await secondDate.tap();
-    else await secondDate.click();
+    await secondDate.click();
     const table = page.getByRole("region", { name: "Git credentials table", exact: true });
     await table.focus();
     await page.keyboard.press("Tab");
@@ -268,6 +276,56 @@ try {
     );
     await page.screenshot({ path: join(evidence, `${viewport.width}-about-footer.png`) });
     await context.close();
+    if (viewport.width < 600) {
+      const touch = await browser.newContext({
+        viewport,
+        ignoreHTTPSErrors: true,
+        javaScriptEnabled: false,
+        hasTouch: true,
+        isMobile: true,
+      });
+      await touch.route("**/*", (route) =>
+        new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
+      );
+      await touch.addCookies([
+        {
+          name: "__Host-sr-session",
+          value: sessions[0],
+          url: origin,
+          secure: true,
+          httpOnly: true,
+          sameSite: "Lax",
+        },
+      ]);
+      const mobile = await touch.newPage();
+      await mobile.goto(`${origin}/account`);
+      const dates = mobile.locator(".credential-date summary");
+      await dates.nth(0).tap();
+      await expect(mobile.locator(".credential-date").first()).toHaveAttribute("open", "");
+      await expect(mobile.locator(".credential-date-precision").first()).toBeVisible();
+      await dates.nth(1).tap();
+      await expect(mobile.locator(".credential-date[open]")).toHaveCount(1);
+      const precise = mobile.locator(".credential-date-precision").nth(1);
+      await expect(precise).toHaveText(
+        `Expires: ${new Date(expires).toISOString().replace("T", " ").replace("Z", " UTC")}`,
+      );
+      await precise.scrollIntoViewIfNeeded();
+      const box = await precise.boundingBox();
+      assert.ok(box && box.x >= 0 && box.x + box.width <= viewport.width);
+      await expect(mobile.locator(".credential-full-id").first()).toBeVisible();
+      await expect(mobile.locator(".agent-prompt-text")).toHaveText(AGENT_PROMPT);
+      assert.equal(
+        await mobile.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        ),
+        true,
+      );
+      await mobile.screenshot({
+        path: join(evidence, `${viewport.width}-touch-precision.png`),
+        fullPage: true,
+      });
+      await touch.close();
+    }
     const enhanced = await browser.newContext({
       viewport,
       ignoreHTTPSErrors: true,
