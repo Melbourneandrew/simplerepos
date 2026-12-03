@@ -31,10 +31,15 @@ test("short credential IDs remain distinguishable and exact IDs remain accessibl
   );
   assert.match(html, /<table/);
   assert.match(html, /<caption/);
+  assert.doesNotMatch(html, /<details class="credential-id"/);
+  assert.match(html, /<noscript><code class="credential-full-id">/);
+  assert.match(html, /Issued: 2026-11-30 23:59:59.000 UTC/);
+  assert.match(html, /<time dateTime="2026-11-30T23:59:59.000Z">2026-11-30<\/time>/);
   assert.equal((html.match(/scope="row"/g) ?? []).length, 3);
   for (const id of ids) {
     assert.ok(html.includes(`Credential ${id}`));
     assert.ok(html.includes(`>${id}</code>`));
+    assert.ok(html.includes(`aria-label="Copy credential ID ${id}"`));
   }
   assert.equal((html.match(/>Revoke<\/button>/g) ?? []).length, 2);
   assert.match(html, /Revoked/);
@@ -67,7 +72,8 @@ test("agent prompt is fixed public guidance with an always selectable SSR fallba
   const html = renderToStaticMarkup(createElement(AgentPrompt));
   assert.ok(html.includes(AGENT_PROMPT));
   assert.match(html, /Copy agent prompt/);
-  assert.match(html, /<textarea[^>]*readOnly/);
+  assert.doesNotMatch(html, /<textarea|<input/);
+  assert.match(html, /class="agent-prompt-text"/);
   assert.match(html, /role="status"/);
   assert.doesNotMatch(AGENT_PROMPT, /sr_|username|password|token/i);
 });

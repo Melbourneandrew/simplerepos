@@ -1,5 +1,6 @@
 import type { GitCredentialMetadata } from "../git/credentials";
 import { Badge } from "../shared/ui/badge";
+import { CredentialId } from "./credential-id";
 
 /** Distinguishable within the displayed list, even with shared UUID prefixes/suffixes. */
 export function shortCredentialIds(ids: readonly string[]) {
@@ -27,14 +28,19 @@ export function utcCredentialDate(value: string | number) {
   const iso = date.toISOString();
   return sql && iso.slice(0, 19) !== String(normalized).slice(0, 19) ? undefined : iso;
 }
-function UtcDate({ value }: { value: string | number }) {
+function UtcDate({ value, label }: { value: string | number; label: string }) {
   const iso = utcCredentialDate(value);
-  return iso ? (
-    <time dateTime={iso}>
-      <span>{iso.slice(0, 10)}</span> <span>{iso.slice(11, -1)} UTC</span>
-    </time>
-  ) : (
-    <span>Unavailable</span>
+  if (!iso) return <span>Unavailable</span>;
+  const precise = `${iso.replace("T", " ").replace("Z", " UTC")}`;
+  return (
+    <details className="credential-date" name="credential-date-precision">
+      <summary aria-label={`${label}: ${precise}. Activate to keep the precise timestamp visible.`}>
+        <time dateTime={iso}>{iso.slice(0, 10)}</time>
+        <span className="credential-date-precision" aria-hidden="true">
+          {label}: {precise}
+        </span>
+      </summary>
+    </details>
   );
 }
 export function CredentialTable({
@@ -52,7 +58,8 @@ export function CredentialTable({
     <section className="account-table-scroll" aria-label="Git credentials table" tabIndex={0}>
       <table className="account-table">
         <caption className="sr-only">
-          Git credentials. Expand a short ID for its full value. All dates are UTC.
+          Git credentials. Copy buttons copy full IDs, not tokens. Dates are UTC; hover, focus or
+          tap a date for its precise timestamp.
         </caption>
         <thead>
           <tr>
@@ -70,19 +77,13 @@ export function CredentialTable({
             return (
               <tr key={c.id}>
                 <th scope="row">
-                  <details className="credential-id">
-                    <summary id={`credential-${c.id}`}>
-                      <code aria-hidden="true">{short.get(c.id)}</code>
-                      <span className="sr-only">Credential {c.id}</span>
-                    </summary>
-                    <code className="credential-full-id">{c.id}</code>
-                  </details>
+                  <CredentialId id={c.id} shortId={short.get(c.id) ?? c.id} />
                 </th>
                 <td>
-                  <UtcDate value={c.createdAt} />
+                  <UtcDate value={c.createdAt} label="Issued" />
                 </td>
                 <td>
-                  <UtcDate value={c.expiresAt} />
+                  <UtcDate value={c.expiresAt} label="Expires" />
                 </td>
                 <td>
                   <Badge

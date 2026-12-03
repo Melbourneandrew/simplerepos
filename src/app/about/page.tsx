@@ -43,12 +43,57 @@ export default function About() {
           UTC hour; 10 active and 20 new Git credentials per account per UTC hour. Provider storage
           limits and billing are separate; application quotas are not spending caps.
         </p>
+        <h2 id="git-https">Git over HTTPS</h2>
+        <p>
+          Copy a repository’s HTTPS clone URL without adding credentials. When Git asks for a
+          username, use your Simple Repos username exactly as shown in Account. At Git’s password
+          prompt, enter the one-time token issued in Account—not an email PIN or browser password.
+        </p>
+        <p>
+          A token grants access across all repositories you own, including private reads and pushes;
+          it is not restricted to one repository. Public repositories can be read anonymously. The
+          credential ID is only a reference for managing a token: copying its UUID does not copy the
+          secret and cannot authenticate Git.
+        </p>
+        <p>
+          Store the token in a trusted OS-backed Git credential manager, such as one using macOS
+          Keychain, Windows Credential Manager or Linux Secret Service. See Git’s{" "}
+          <a href="https://git-scm.com/docs/gitcredentials">credential helper guide</a>. Never put
+          tokens in remote URLs, scripts, logs, command history or agent prompts.
+        </p>
+        <p>
+          The secret is shown only once. If lost or exposed, revoke it in Account and issue a
+          replacement; update your credential manager with the replacement. Tokens expire after 30
+          days unless revoked sooner. Browser sign-out ends the browser session, not Git token
+          access. If Git rejects a token, replace or remove the stale credential-manager entry;
+          invalid supplied credentials never fall back to anonymous access.
+        </p>
         <h2>Agent guidance</h2>
         <p>
           <a href="/llms.txt">llms.txt</a>, <a href="/skill.md">skill.md</a> and{" "}
           <a href="/SKILL.md">SKILL.md</a> serve the same public Markdown. These describe usage, not
           private repositories or credentials.
         </p>
+        <footer className="about-attribution">
+          <p>Built by Andrew Melbourne</p>
+          <nav aria-label="Andrew Melbourne links">
+            <a href="https://x.com/melbourneandrew" aria-label="Andrew Melbourne on X">
+              X
+            </a>
+            <a
+              href="https://www.linkedin.com/in/melbourneandrew"
+              aria-label="Andrew Melbourne on LinkedIn"
+            >
+              LinkedIn
+            </a>
+            <a
+              href="https://github.com/Melbourneandrew/simplerepos"
+              aria-label="Simple Repos on GitHub"
+            >
+              GitHub
+            </a>
+          </nav>
+        </footer>
       </article>
     </Shell>
   );

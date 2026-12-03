@@ -118,6 +118,7 @@ try {
           "Why",
           "System design",
           "Limits and recovery",
+          "Git over HTTPS",
           "Agent guidance",
         ]);
         await expect(article.locator(":scope > p + h2").first()).toHaveText("Why");

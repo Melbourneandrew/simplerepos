@@ -1,47 +1,31 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { selectPlainText, useCopyText } from "./copy-text";
 
 export const AGENT_PROMPT = "Follow https://simplrepos.com/skill.md to connect to Simple Repos.";
 export function AgentPrompt() {
-  const [message, setMessage] = useState("");
-  const [pending, setPending] = useState(false);
-  const text = useRef<HTMLTextAreaElement>(null);
-  async function copy() {
-    setPending(true);
-    setMessage("");
-    try {
-      await navigator.clipboard.writeText(AGENT_PROMPT);
-      setMessage("Agent prompt copied.");
-    } catch {
-      setMessage("Copy unavailable. Select the prompt below and copy it manually.");
-      text.current?.focus();
-      text.current?.select();
-    } finally {
-      setPending(false);
-    }
-  }
+  const copy = useCopyText(AGENT_PROMPT, "Agent prompt copied.");
+  const text = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (copy.failed && copy.failureCount > 0) selectPlainText(text.current);
+  }, [copy.failed, copy.failureCount]);
   return (
-    <div className="agent-prompt">
-      <button className="live-button" type="button" onClick={copy} disabled={pending}>
-        {pending ? "Copying…" : "Copy agent prompt"}
-      </button>
-      <label htmlFor="agent-prompt-text">Agent prompt</label>
-      <textarea
-        ref={text}
-        id="agent-prompt-text"
-        readOnly
-        value={AGENT_PROMPT}
-        rows={3}
-        autoComplete="off"
-        spellCheck={false}
-      />
-      <p className="field-note">
-        You can also select and copy this text manually. It contains no credentials or account
-        information.
+    <section className="account-section agent-prompt" aria-labelledby="agent-setup">
+      <div className="account-heading-row">
+        <h2 id="agent-setup">Connect an agent</h2>
+        <button className="live-button" type="button" onClick={copy.copy} disabled={copy.disabled}>
+          {copy.pending ? "Copying…" : "Copy agent prompt"}
+        </button>
+      </div>
+      <p ref={text} tabIndex={-1} className="agent-prompt-text">
+        {AGENT_PROMPT}
       </p>
+      <noscript>
+        <p className="field-note">Select the prompt text and copy it manually.</p>
+      </noscript>
       <p role="status" aria-live="polite" className="copy-feedback">
-        {message}
+        {copy.message}
       </p>
-    </div>
+    </section>
   );
 }
