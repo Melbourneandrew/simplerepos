@@ -72,6 +72,7 @@ try {
       viewport,
       ignoreHTTPSErrors: true,
       javaScriptEnabled: false,
+      hasTouch: viewport.width < 600,
     });
     await context.route("**/*", (route) =>
       new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
@@ -94,12 +95,15 @@ try {
     await expect(page.locator(".account-identity strong")).toHaveText(owner);
     await expect(page.getByRole("table")).toHaveCount(1);
     await expect(page.locator("tbody tr")).toHaveCount(3);
-    const shorts = await page.locator(".credential-id summary code").allTextContents();
+    const shorts = await page.locator(".credential-id-row > code").allTextContents();
     assert.equal(new Set(shorts).size, 3);
-    for (const id of ids)
-      await expect(page.locator(`summary[id="credential-${id}"]`)).toHaveAccessibleName(
-        `Credential ${id}`,
-      );
+    for (const id of ids) {
+      await expect(
+        page.getByRole("button", { name: `Copy credential ID ${id}`, exact: true }),
+      ).toBeDisabled();
+      await expect(page.locator(".credential-full-id").filter({ hasText: id })).toBeVisible();
+    }
+    await expect(page.locator(".credential-id details, .credential-id summary")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Revoke", exact: true })).toHaveCount(1);
     await expect(
       page.getByRole("button", { name: "Revoke", exact: true }),
@@ -111,11 +115,55 @@ try {
       "2026-11-30T23:59:59.000Z",
     );
     assert.ok(
-      (await page.locator("tbody time").allTextContents()).every((text) => text.endsWith(" UTC")),
+      (await page.locator("tbody time").allTextContents()).every((text) =>
+        /^\d{4}-\d{2}-\d{2}$/.test(text),
+      ),
     );
-    await page.locator(".credential-id summary").first().click();
-    await expect(page.locator(".credential-full-id").first()).toBeVisible();
-    await expect(page.locator(".credential-full-id").first()).toHaveText(ids[0]);
+    const firstDate = page.locator(".credential-date summary").first();
+    const precision = firstDate.locator(".credential-date-precision");
+    await expect(firstDate).toHaveAccessibleName(/Issued: 2026-11-30 23:59:59.000 UTC/);
+    assert.equal(
+      await firstDate.locator("time").evaluate((el) => getComputedStyle(el).whiteSpace),
+      "nowrap",
+    );
+    const dateWidth = (await firstDate.boundingBox())?.width;
+    await firstDate.hover();
+    await expect(precision).toBeVisible();
+    assert.equal((await firstDate.boundingBox())?.width, dateWidth);
+    await page.mouse.move(0, 0);
+    await firstDate.focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    await expect(precision).toBeVisible();
+    assert.equal(await firstDate.evaluate((el) => getComputedStyle(el).outlineWidth), "2px");
+    if (viewport.width < 600) await firstDate.tap();
+    else await firstDate.click();
+    await expect(page.locator(".credential-date").first()).toHaveAttribute("open", "");
+    await expect(precision).toHaveText("Issued: 2026-11-30 23:59:59.000 UTC");
+    await precision.scrollIntoViewIfNeeded();
+    const preciseBox = await precision.boundingBox();
+    assert.ok(preciseBox && preciseBox.x >= 0 && preciseBox.x + preciseBox.width <= viewport.width);
+    // Native named disclosures work with touch and no JS, showing only one opened date.
+    const secondDate = page.locator(".credential-date summary").nth(1);
+    await secondDate.hover();
+    await expect(precision).toBeVisible();
+    const secondPrecision = secondDate.locator(".credential-date-precision");
+    await expect(secondPrecision).toBeVisible();
+    const pinnedBox = await precision.boundingBox(),
+      hoveredBox = await secondPrecision.boundingBox();
+    assert.ok(pinnedBox && hoveredBox && pinnedBox.x + pinnedBox.width <= hoveredBox.x);
+    assert.equal(await precision.evaluate((el) => getComputedStyle(el).position), "static");
+    await secondPrecision.hover();
+    await expect(secondPrecision).toBeVisible();
+
+    if (viewport.width < 600) await secondDate.tap();
+    else await secondDate.click();
+    await expect(page.locator(".credential-date[open]")).toHaveCount(1);
+    await expect(secondDate.locator(".credential-date-precision")).toHaveText(
+      `Expires: ${new Date(expires).toISOString().replace("T", " ").replace("Z", " UTC")}`,
+    );
+    if (viewport.width < 600) await secondDate.tap();
+    else await secondDate.click();
     const table = page.getByRole("region", { name: "Git credentials table", exact: true });
     await table.focus();
     await page.keyboard.press("Tab");
@@ -126,7 +174,26 @@ try {
       await page.keyboard.press("ArrowRight");
       await expect.poll(() => table.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
     }
-    await expect(page.getByLabel("Agent prompt", { exact: true })).toHaveValue(AGENT_PROMPT);
+    await expect(page.locator(".agent-prompt-text")).toHaveText(AGENT_PROMPT);
+    await expect(page.locator(".agent-prompt textarea, .agent-prompt input")).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Copy agent prompt", exact: true }),
+    ).toBeDisabled();
+    const sections = await page
+      .locator(".account-settings > header, .account-settings > section")
+      .evaluateAll((els) => els.map((el) => el.getAttribute("aria-labelledby") ?? "identity"));
+    assert.deepEqual(sections, ["identity", "agent-setup", "git-credentials"]);
+    const copyBox = await page
+      .getByRole("button", { name: "Copy agent prompt", exact: true })
+      .boundingBox();
+    const agentBox = await page.locator(".account-heading-row").boundingBox();
+    assert.ok(
+      copyBox && agentBox && Math.abs(copyBox.x + copyBox.width - agentBox.x - agentBox.width) < 1,
+    );
+    await expect(page.getByRole("link", { name: "Git HTTPS guide", exact: true })).toHaveAttribute(
+      "href",
+      "/about#git-https",
+    );
     assert.equal(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
@@ -176,6 +243,30 @@ try {
       "10 active Git credentials",
     );
     await expect(page.getByLabel("One-time Git credential")).toHaveCount(0);
+    await page.goto(`${origin}/about#git-https`);
+    await expect(page.getByRole("heading", { name: "Git over HTTPS", exact: true })).toBeVisible();
+    const footer = page.locator(".about-attribution");
+    await expect(footer).toContainText("Built by Andrew Melbourne");
+    for (const [name, href] of [
+      ["Andrew Melbourne on X", "https://x.com/melbourneandrew"],
+      ["Andrew Melbourne on LinkedIn", "https://www.linkedin.com/in/melbourneandrew"],
+      ["Simple Repos on GitHub", "https://github.com/Melbourneandrew/simplerepos"],
+    ]) {
+      const link = footer.getByRole("link", { name, exact: true });
+      await expect(link).toHaveAttribute("href", href);
+      await link.focus();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Shift+Tab");
+      await expect(link).toBeFocused();
+      assert.equal(await link.evaluate((el) => getComputedStyle(el).outlineWidth), "2px");
+    }
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
+      true,
+    );
+    await page.screenshot({ path: join(evidence, `${viewport.width}-about-footer.png`) });
     await context.close();
     const enhanced = await browser.newContext({
       viewport,
@@ -198,23 +289,43 @@ try {
     const client = await enhanced.newPage();
     await client.goto(`${origin}/account`);
     await client.getByRole("button", { name: "Copy agent prompt", exact: true }).click();
-    await expect(client.getByRole("status")).toHaveText("Agent prompt copied.");
+    await expect(client.locator(".agent-prompt [role=status]")).toHaveText("Agent prompt copied.");
     assert.equal(await client.evaluate(() => navigator.clipboard.readText()), AGENT_PROMPT);
+    const idButton = client.getByRole("button", {
+      name: `Copy credential ID ${ids[0]}`,
+      exact: true,
+    });
+    await idButton.focus();
+    await client.keyboard.press("Enter");
+    await expect(client.locator(".credential-id").first().getByRole("status")).toHaveText(
+      "Credential ID copied.",
+    );
+    assert.equal(await client.evaluate(() => navigator.clipboard.readText()), ids[0]);
     await client.evaluate(
       "Object.defineProperty(navigator, 'clipboard', {configurable:true, value:{writeText:async()=>{throw new DOMException('Denied','NotAllowedError')}}})",
     );
+    await idButton.click();
+    await expect(client.locator(".credential-id").first().getByRole("status")).toContainText(
+      "Copy unavailable",
+    );
+    await expect(client.locator(".credential-full-id").first()).toBeVisible();
+    await expect.poll(() => client.evaluate(() => window.getSelection()?.toString())).toBe(ids[0]);
     await client.getByRole("button", { name: "Copy agent prompt", exact: true }).click();
-    await expect(client.getByRole("status")).toContainText("Copy unavailable");
-    const selection = await client.getByLabel("Agent prompt", { exact: true }).evaluate((el) => {
-      const t = el as HTMLTextAreaElement;
-      return { active: t === document.activeElement, start: t.selectionStart, end: t.selectionEnd };
-    });
-    assert.deepEqual(selection, { active: true, start: 0, end: AGENT_PROMPT.length });
+    await expect(client.locator(".agent-prompt [role=status]")).toContainText("Copy unavailable");
+    await expect
+      .poll(() => client.evaluate(() => window.getSelection()?.toString()))
+      .toBe(AGENT_PROMPT);
+    await expect(client.locator(".agent-prompt-text")).toBeFocused();
     await client.evaluate(() =>
       Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined }),
     );
     await client.getByRole("button", { name: "Copy agent prompt", exact: true }).click();
-    await expect(client.getByRole("status")).toContainText("Copy unavailable");
+    await expect(client.locator(".agent-prompt [role=status]")).toContainText("Copy unavailable");
+    await expect
+      .poll(() => client.evaluate(() => window.getSelection()?.toString()))
+      .toBe(AGENT_PROMPT);
+    await idButton.click();
+    await expect.poll(() => client.evaluate(() => window.getSelection()?.toString())).toBe(ids[0]);
     assert.equal(
       await client.evaluate(
         () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
@@ -270,8 +381,24 @@ try {
   await page.getByRole("link", { name: "Refresh credential list", exact: true }).click();
   await expect(page.getByLabel("One-time Git credential")).toHaveCount(0);
   await expect(page.locator("tbody tr")).toHaveCount(1);
-  await page.getByRole("button", { name: "Revoke", exact: true }).click();
-  await expect(page.getByText("Credential revoked.", { exact: true })).toBeVisible();
+  const existingId = await page.locator('input[name="credentialId"]').inputValue();
+  await page.getByRole("button", { name: "Issue Git credential", exact: true }).click();
+  await expect(page.getByLabel("One-time Git credential")).toHaveValue(/^sr_[a-f0-9]{64}$/);
+  await page.getByRole("button", { name: `Copy credential ID ${existingId}`, exact: true }).click();
+  await expect(page.locator(".credential-id").first().getByRole("status")).toHaveText(
+    "Credential ID copied.",
+  );
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), existingId);
+  await page.getByRole("button", { name: "Copy agent prompt", exact: true }).click();
+  await expect(page.locator(".agent-prompt [role=status]")).toHaveText("Agent prompt copied.");
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), AGENT_PROMPT);
+  await page.getByRole("link", { name: "Refresh credential list", exact: true }).click();
+  await expect(page.locator("tbody tr")).toHaveCount(2);
+  for (const remaining of [1, 0]) {
+    await page.getByRole("button", { name: "Revoke", exact: true }).first().click();
+    await expect(page.getByText("Credential revoked.", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Revoke", exact: true })).toHaveCount(remaining);
+  }
   await expect(page.getByRole("button", { name: "Revoke", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
