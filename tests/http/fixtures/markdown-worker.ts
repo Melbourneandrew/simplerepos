@@ -56,6 +56,9 @@ export default {
         authoredAt: 1,
         committedAt: 1,
       }),
+      async log() {
+        return [await this.readCommit()];
+      },
       readTree: async (hash: string) =>
         hash === tree
           ? [
