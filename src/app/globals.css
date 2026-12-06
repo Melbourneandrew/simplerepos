@@ -1339,10 +1339,12 @@ textarea {
   text-decoration-thickness: 1px;
   text-underline-offset: 6px;
 }
-.directory-page .compact-header {
+.directory-page .compact-header,
+.page:has(> main > .repo-heading) > .compact-header {
   margin-bottom: 0;
 }
-.directory-page > main {
+.directory-page > main,
+.page > main:has(> .repo-heading) {
   padding-top: 24px;
 }
 /* A provider stack, without placeholder or unavailable sign-in methods. */
