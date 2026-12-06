@@ -39,13 +39,31 @@ try {
       `/docs-fixture/docs/commit/${revision}`,
     ]) {
       assert.equal((await page.goto(origin + path))?.status(), 200, path);
+      assert.equal(await page.locator("main > .repo-heading").count(), 1, path);
       const header = await page.locator(".compact-header").boundingBox();
       const heading = await page.locator("main > .repo-heading").boundingBox();
       assert.ok(header && heading, path);
       assert.equal(heading.y - header.y - header.height, 24, `${width} ${path}`);
+      // Compare against the previous spacing without assuming unrelated views
+      // were already overflow-free (the history table can overflow on mobile).
+      const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+      await page.evaluate(
+        (padding) => {
+          (document.querySelector(".compact-header") as HTMLElement).style.marginBottom = "28px";
+          (document.querySelector("main") as HTMLElement).style.paddingTop = `${padding}px`;
+        },
+        width > 650 ? 42 : 32,
+      );
+      const previousHeader = await page.locator(".compact-header").boundingBox();
+      const previousHeading = await page.locator("main > .repo-heading").boundingBox();
+      assert.ok(previousHeader && previousHeading);
       assert.equal(
-        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-        true,
+        previousHeading.y - previousHeader.y - previousHeader.height,
+        width > 650 ? 70 : 60,
+      );
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        scrollWidth,
         path,
       );
     }
