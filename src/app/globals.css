@@ -414,9 +414,10 @@ h1 {
   width: min(360px, calc(100vw - 48px));
   padding: 14px;
 }
-.clone-popover h3 {
+.clone-picker .clone-popover h3 {
   font-size: 14px;
-  margin-bottom: 10px;
+  font-weight: 600;
+  margin: 0 0 10px;
 }
 .clone-url-row {
   display: flex;
@@ -449,10 +450,11 @@ h1 {
   color: var(--foreground);
   cursor: pointer;
 }
-.clone-copy:hover:not(:disabled) {
+.clone-copy:hover:not([aria-disabled="true"]) {
   background: #34373b;
 }
-.clone-copy:disabled {
+.clone-copy:disabled,
+.clone-copy[aria-disabled="true"] {
   opacity: 0.5;
   cursor: default;
 }

@@ -22,9 +22,12 @@ export function Clone({
       if (!element?.open) return;
       if (event instanceof KeyboardEvent) {
         if (event.key !== "Escape") return;
-        event.preventDefault();
+        const restoreFocus = element.contains(document.activeElement);
         element.open = false;
-        element.querySelector("summary")?.focus();
+        if (restoreFocus) {
+          event.preventDefault();
+          element.querySelector("summary")?.focus();
+        }
       } else if (event.target instanceof Node && !element.contains(event.target)) {
         const restoreFocus = element.contains(document.activeElement);
         element.open = false;
@@ -39,6 +42,7 @@ export function Clone({
     };
   }, []);
   async function copy() {
+    if (pending) return;
     setPending(true);
     setMessage("");
     try {
@@ -73,7 +77,8 @@ export function Clone({
             className="clone-copy"
             aria-label="Copy HTTPS clone URL"
             title="Copy HTTPS clone URL"
-            disabled={!ready || pending}
+            disabled={!ready}
+            aria-disabled={!ready || pending}
             onClick={copy}
           >
             <Copy size={16} aria-hidden="true" focusable="false" />
