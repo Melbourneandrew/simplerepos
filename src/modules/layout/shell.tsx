@@ -49,9 +49,6 @@ export async function Shell({
         ) : null}
         {children}
       </main>
-      <footer>
-        <Link href="/">Simple Repos</Link>
-      </footer>
     </div>
   );
 }

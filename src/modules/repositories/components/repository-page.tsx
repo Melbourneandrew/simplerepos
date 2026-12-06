@@ -227,6 +227,7 @@ export async function RepositoryPage({ params, searchParams }: Props) {
         <code className="latest-hash">{revision.slice(0, 7)}</code>
       </div>
       <Content
+        repositoryName={data.repository.name}
         content={data.content}
         base={base}
         revision={revision}
