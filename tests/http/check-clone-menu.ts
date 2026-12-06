@@ -119,8 +119,13 @@ try {
         const box = await panel.boundingBox(),
           trigger = await summary.boundingBox();
         assert.ok(box && trigger);
+        // Chromium rounds scrolling to whole CSS pixels; allow subpixel edge rounding.
         assert.ok(
-          box.x >= 0 && box.x + box.width <= width && box.y >= 0 && box.y + box.height <= height,
+          box.x >= 0 &&
+            box.x + box.width <= width &&
+            box.y >= 0 &&
+            box.y + box.height <= height + 1,
+          JSON.stringify({ width, height, javascript, path, box, trigger }),
         );
         assert.ok(Math.abs(box.y - trigger.y - trigger.height - 7) < 1);
         assert.equal(
@@ -218,7 +223,7 @@ try {
           privateBox.x >= 0 &&
           privateBox.x + privateBox.width <= width &&
           privateBox.y >= 0 &&
-          privateBox.y + privateBox.height <= height,
+          privateBox.y + privateBox.height <= height + 1,
       );
       await page.screenshot({
         path: join(evidence, `${width}-${javascript ? "enhanced" : "no-js"}-private.png`),
@@ -230,6 +235,38 @@ try {
       await context.close();
     }
   }
+  const touch = await browser.newContext({
+    viewport: { width: 320, height: 640 },
+    ignoreHTTPSErrors: true,
+    javaScriptEnabled: false,
+    hasTouch: true,
+    isMobile: true,
+  });
+  await touch.route("**/*", (route) =>
+    new URL(route.request().url()).origin === origin && route.request().method() === "GET"
+      ? route.continue()
+      : route.abort(),
+  );
+  await touch.addCookies([
+    {
+      name: "__Host-sr-session",
+      value: token,
+      url: origin,
+      secure: true,
+      httpOnly: true,
+      sameSite: "Lax",
+    },
+  ]);
+  const mobile = await touch.newPage();
+  await mobile.goto(`${origin}${base}?rev=${rev}`);
+  await mobile.locator(".clone-picker > summary").tap();
+  await expect(mobile.locator(".clone-popover")).toBeVisible();
+  await mobile.getByRole("textbox", { name: "HTTPS clone URL" }).tap();
+  await expect(mobile.getByRole("textbox", { name: "HTTPS clone URL" })).toHaveValue(remote);
+  await mobile.locator(".clone-picker > summary").tap();
+  await expect(mobile.locator(".clone-popover")).toBeHidden();
+  await touch.close();
+  console.log("PASS native touch fallback at 320x640");
   console.log(`Evidence: ${evidence}`);
 } finally {
   await browser?.close();
