@@ -107,6 +107,7 @@ test("safe Markdown never executes HTML, unsafe links or loads local/remote imag
 test("source is escaped and raw/breadcrumb links retain SHA", () => {
   const output = html(
     createElement(Content, {
+      repositoryName: "project",
       base,
       revision: sha,
       path: ["src", "<file>.tsx"],
@@ -129,6 +130,7 @@ test("README failure leaves successful directory listing intact and offers pinne
   const retry = browserUrl(base, "code", [], sha);
   const output = html(
     createElement(Content, {
+      repositoryName: "project",
       base,
       revision: sha,
       path: [],
@@ -152,6 +154,7 @@ test("README failure leaves successful directory listing intact and offers pinne
 test("absent README is omitted; plain README stays escaped, not Markdown", () => {
   const absent = html(
     createElement(Content, {
+      repositoryName: "project",
       base,
       revision: sha,
       path: [],
@@ -162,6 +165,7 @@ test("absent README is omitted; plain README stays escaped, not Markdown", () =>
   assert.doesNotMatch(absent, /readme-panel/);
   const plain = html(
     createElement(Content, {
+      repositoryName: "project",
       base,
       revision: sha,
       path: [],
@@ -181,7 +185,14 @@ test("symlinks and submodules display data only without raw or remote navigation
     { kind: "submodule" as const, name: "sub", hash: sha },
   ]) {
     const output = html(
-      createElement(Content, { base, revision: sha, path: [content.name], retry: base, content }),
+      createElement(Content, {
+        repositoryName: "project",
+        base,
+        revision: sha,
+        path: [content.name],
+        retry: base,
+        content,
+      }),
     );
     assert.doesNotMatch(output, /href="https:|>Raw</);
     assert.match(output, content.kind === "symlink" ? /not followed/ : /not fetched/);
@@ -224,4 +235,35 @@ test("author timestamps tolerate the full metadata integer domain", () => {
   assert.equal(authorTimestamp(0), "1970-01-01T00:00:00.000Z");
   assert.equal(authorTimestamp(-42), "1969-12-31T23:59:18.000Z");
   assert.match(authorTimestamp(Number.MAX_SAFE_INTEGER), /Unix seconds/);
+});
+
+test("top-level content omits the entire breadcrumb row", () => {
+  const output = html(
+    createElement(Content, {
+      repositoryName: "actual-repository",
+      base,
+      revision: sha,
+      path: [],
+      retry: base,
+      content: { kind: "directory", entries: [], readme: { kind: "absent" } },
+    }),
+  );
+  assert.doesNotMatch(output, /file-breadcrumb|>Root</);
+  assert.match(output, /^<div class="file-panel">/);
+});
+test("nested breadcrumbs use the actual repository name and preserve revision and parent links", () => {
+  const output = html(
+    createElement(Content, {
+      repositoryName: "actual-repository",
+      base,
+      revision: sha,
+      path: ["docs", "nested"],
+      retry: base,
+      content: { kind: "directory", entries: [], readme: { kind: "absent" } },
+    }),
+  );
+  assert.ok(output.includes(`href="${base}?rev=${sha}">actual-repository</a>`));
+  assert.ok(output.includes(`href="${base}/tree/docs?rev=${sha}">docs</a>`));
+  assert.ok(output.includes(`href="${base}/tree/docs?rev=${sha}">..</a>`));
+  assert.doesNotMatch(output, />Root</);
 });

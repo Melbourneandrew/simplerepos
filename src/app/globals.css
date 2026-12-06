@@ -1182,7 +1182,7 @@ footer > a:last-child:not(:first-child) {
   }
 }
 
-/* Shared live shell: compact, full viewport, no floating footer. */
+/* Shared live shell: compact, full viewport, with bottom page padding. */
 .page {
   min-height: 100dvh;
   display: flex;
@@ -1217,14 +1217,6 @@ footer > a:last-child:not(:first-child) {
   padding: 0;
   border: 0;
   font-size: 14px;
-}
-.page > footer {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 48px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border);
 }
 .directory-toolbar {
   display: flex;

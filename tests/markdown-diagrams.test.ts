@@ -114,6 +114,7 @@ test("GFM parses once through normal README/file components; large docs and unsu
   assert.match(readme, /<table>/);
   const file = await markup(
     createElement(Content, {
+      repositoryName: "project",
       ...props,
       path: ["docs", "SCHEMA.md"],
       retry: props.base,

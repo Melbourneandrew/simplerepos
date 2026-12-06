@@ -120,12 +120,14 @@ function Branches({
 }
 function Content({
   content,
+  repositoryName,
   base,
   revision,
   path,
   retry,
 }: {
   content: RepositoryContent;
+  repositoryName: string;
   base: string;
   revision: string;
   path: string[];
@@ -134,15 +136,17 @@ function Content({
   const root = browserUrl(base, "code", [], revision);
   return (
     <>
-      <div className="file-breadcrumb">
-        <Link href={root}>Root</Link>
-        {path.map((part, i) => (
-          <span key={path.slice(0, i + 1).join("/")}>
-            {" "}
-            / <Link href={browserUrl(base, "tree", path.slice(0, i + 1), revision)}>{part}</Link>
-          </span>
-        ))}
-      </div>
+      {path.length > 0 ? (
+        <div className="file-breadcrumb">
+          <Link href={root}>{repositoryName}</Link>
+          {path.map((part, i) => (
+            <span key={path.slice(0, i + 1).join("/")}>
+              {" "}
+              / <Link href={browserUrl(base, "tree", path.slice(0, i + 1), revision)}>{part}</Link>
+            </span>
+          ))}
+        </div>
+      ) : null}
       <div className="file-panel">
         {content.kind === "directory" ? (
           <table className="file-table">
