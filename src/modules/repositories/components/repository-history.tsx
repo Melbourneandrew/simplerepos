@@ -57,7 +57,7 @@ export async function RepositoryHistory({
         <section className="empty-repo">
           <h2>A fresh start.</h2>
           <p>This repository is ready for its first commit.</p>
-          <Clone remote={remote} />
+          <Clone remote={remote} visibility={snapshot.repository.visibility} />
           <h3>Push your first commit</h3>
           <pre>{`git init\ngit add .\ngit commit -m "Initial commit"\ngit branch -M main\ngit remote add origin ${remote}\ngit push -u origin main`}</pre>
         </section>
@@ -103,7 +103,7 @@ export async function RepositoryHistory({
             <Notice error={branchResult.error} retry={retry(revision)} />
           )}
         </details>
-        <Clone remote={remote} />
+        <Clone remote={remote} visibility={history.value.repository.visibility} />
       </div>
       <h2>First-parent history</h2>
       <p className="muted">

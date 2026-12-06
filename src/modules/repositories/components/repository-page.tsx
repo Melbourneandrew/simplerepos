@@ -209,7 +209,7 @@ export async function RepositoryPage({ params, searchParams }: Props) {
           <section className="empty-repo">
             <h2>A fresh start.</h2>
             <p>This repository is ready for its first commit.</p>
-            <Clone remote={remote} />
+            <Clone remote={remote} visibility={data.repository.visibility} />
             <h3>Push your first commit</h3>
             <pre>{`git init\ngit add .\ngit commit -m "Initial commit"\ngit branch -M main\ngit remote add origin ${remote}\ngit push -u origin main`}</pre>
           </section>
@@ -275,7 +275,7 @@ export async function RepositoryPage({ params, searchParams }: Props) {
           <Link className="branch-count" href={browserUrl(base, "branches", path, revision)}>
             {data.branches.length} branches
           </Link>
-          <Clone remote={remote} />
+          <Clone remote={remote} visibility={data.repository.visibility} />
         </div>
         {body}
       </Frame>
