@@ -366,6 +366,8 @@ h1 {
   user-select: none;
 }
 .clone-picker {
+  width: max-content;
+  max-width: 100%;
   margin-left: auto;
 }
 .clone-picker summary {
@@ -408,22 +410,71 @@ h1 {
 .clone-popover {
   right: 0;
   left: auto;
-  max-width: 370px;
-  width: 80vw;
-  padding: 18px;
+  min-width: 0;
+  width: min(360px, calc(100vw - 48px));
+  padding: 14px;
 }
-.clone-popover h3 {
+.clone-picker .clone-popover h3 {
   font-size: 14px;
-  margin-bottom: 6px;
+  font-weight: 600;
+  margin: 0 0 10px;
 }
-.clone-popover code {
-  display: block;
-  padding: 12px 0;
-  overflow-wrap: anywhere;
-  font-size: 12px;
+.clone-url-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+.clone-url-row input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  border: 1px solid #414449;
+  border-radius: 4px;
+  background: #101214;
+  color: var(--foreground);
+  padding: 8px;
+  font:
+    12px / 20px ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+}
+.clone-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 38px;
+  border: 1px solid #414449;
+  border-radius: 4px;
+  background: #242629;
+  color: var(--foreground);
+  cursor: pointer;
+}
+.clone-copy:hover:not([aria-disabled="true"]) {
+  background: #34373b;
+}
+.clone-copy:disabled,
+.clone-copy[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
 }
 .clone-popover p {
   font-size: 12px;
+  line-height: 1.5;
+}
+.clone-feedback:not(:empty) {
+  margin-top: 8px;
+}
+.clone-popover .muted {
+  margin-top: 10px;
+}
+.clone-popover > .clone-guide {
+  display: inline-block;
+  padding: 0;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #58a6ff;
+  text-decoration: underline;
 }
 .file-panel {
   border: 1px solid var(--border);

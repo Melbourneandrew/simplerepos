@@ -17,11 +17,19 @@ globalThis.fetch = (async (input: RequestInfo | URL) => {
   );
   if (
     url.hostname === "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.artifacts.cloudflare.net" &&
-    url.pathname === "/git/simplerepos/local-docs.git/info/refs"
+    [
+      "/git/simplerepos/local-docs.git/info/refs",
+      "/git/simplerepos/local-empty.git/info/refs",
+    ].includes(url.pathname)
   )
-    return new Response(`${pkt(`${revision} refs/heads/main\0multi_ack\n`)}0000`, {
-      headers: { "content-type": "application/x-git-upload-pack-advertisement" },
-    });
+    return new Response(
+      url.pathname.includes("local-empty.git")
+        ? "0000"
+        : `${pkt(`${revision} refs/heads/main\0multi_ack\n`)}0000`,
+      {
+        headers: { "content-type": "application/x-git-upload-pack-advertisement" },
+      },
+    );
   throw Error("Test Worker forbids outbound requests");
 }) as typeof fetch;
 export default {
@@ -76,8 +84,19 @@ export default {
     };
     const binding = {
       get: async (name: string) => {
-        if (name !== "local-docs") throw Error("unknown fixture");
-        return repo;
+        if (!["local-docs", "local-empty"].includes(name)) throw Error("unknown fixture");
+        return name === "local-docs"
+          ? repo
+          : {
+              ...repo,
+              info: async () => ({
+                ...(await repo.info()),
+                id: name,
+                name,
+                remote:
+                  "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.artifacts.cloudflare.net/git/simplerepos/local-empty.git",
+              }),
+            };
       },
     };
     return application.fetch(

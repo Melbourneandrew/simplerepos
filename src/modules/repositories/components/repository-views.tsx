@@ -1,18 +1,11 @@
-import {
-  BookOpen,
-  ChevronDown,
-  Code2,
-  File,
-  Folder,
-  GitBranch,
-  GitCommitHorizontal,
-} from "lucide-react";
+import { BookOpen, Code2, File, Folder, GitBranch, GitCommitHorizontal } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/modules/shared/ui/badge";
 import { type Failure, failureMessage } from "../browser/outcome";
 import { browserUrl, rawUrl, type Section } from "../browser/urls";
 import type { RepositoryContent } from "../server/content";
+import { Clone } from "./clone-menu";
 import { SafeMarkdown } from "./safe-markdown";
 
 type Branch = { name: string; hash: string };
@@ -123,20 +116,6 @@ function Branches({
         </div>
       ))}
     </div>
-  );
-}
-function Clone({ remote }: { remote: string }) {
-  return (
-    <details className="clone-picker">
-      <summary>
-        <Code2 size={15} /> Clone <ChevronDown size={13} />
-      </summary>
-      <div className="popover clone-popover">
-        <h3>Clone with HTTPS</h3>
-        <code>{remote}</code>
-        <p className="muted">Private reads and all pushes require your Git credential.</p>
-      </div>
-    </details>
   );
 }
 function Content({
