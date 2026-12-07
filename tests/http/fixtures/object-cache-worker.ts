@@ -99,14 +99,18 @@ function binding(db: D1Database) {
           return id === "local-read-token";
         },
         async log({ ref, limit, offset = 0 } = {}) {
-          const branch = ref?.startsWith("refs/heads/");
-          await count(db, branch ? "refLog" : "historyLog", `${ref}:${limit}:${offset}`);
-          const head = branch
-            ? await db
-                .prepare("SELECT hash FROM fixture_refs WHERE name=?")
-                .bind(ref)
-                .first<string>("hash")
-            : ref;
+          const commitId = ref !== undefined && /^[a-f0-9]{40}$/.test(ref);
+          await count(db, commitId ? "historyLog" : "refLog", `${ref}:${limit}:${offset}`);
+          // Observed provider contract: short main and full SHA work, but HEAD and
+          // refs/heads/main do not. Model a possible SHA/tag collision conservatively;
+          // precedence for ambiguous short names is not a provider guarantee.
+          if (!ref || ref === "HEAD" || ref.startsWith("refs/")) return [];
+          const head = commitId
+            ? ref
+            : await db
+                .prepare("SELECT hash FROM fixture_refs WHERE name IN (?, ?) ORDER BY name LIMIT 1")
+                .bind(`refs/heads/${ref}`, `refs/tags/${ref}`)
+                .first<string>("hash");
           // log returns provider metadata, not another binding readCommit call.
           const chain: ArtifactsCommitMetadata[] = [];
           for (
