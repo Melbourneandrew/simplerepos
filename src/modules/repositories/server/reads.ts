@@ -4,6 +4,7 @@ import {
   makeRepositoryMetadata,
   type RepositoryMetadata,
 } from "../../database/repository-metadata";
+import { validRefName } from "../../git/protocol";
 import {
   CommitHash,
   directoryCursor,
@@ -27,7 +28,6 @@ import {
   readContent,
   readHistory,
   readRaw,
-  resolveBranchCommit,
 } from "./content";
 
 import { type PublicObjectCache, publicObjects } from "./object-cache";
@@ -234,7 +234,7 @@ export function makeRepositoryReads(
       Effect.mapError(() => new RepositoryError({ reason: "request" })),
     );
     let revision = selected.kind === "commit" ? selected.hash : undefined;
-    return yield* scoped(repository, budget, (repo, _remote, _budget, call, info) =>
+    return yield* scoped(repository, budget, (repo, remote, budget, call, info) =>
       Effect.gen(function* () {
         let branches: { name: string; hash: string }[] = [];
         if (selected.kind !== "commit") {
@@ -250,7 +250,15 @@ export function makeRepositoryReads(
               branches,
             });
           }
-          revision = yield* resolveBranchCommit(repo, call, branch);
+          const ref = `refs/heads/${branch}`;
+          if (validRefName(ref) && new TextEncoder().encode(ref).byteLength <= 65516) {
+            // Native log accepts short branches, tags and hashes, not exact full refs.
+            // Its result cannot prove this branch exists (or distinguish a same-name
+            // tag/hash). Resolve only through a complete, validated advertisement.
+            // Discovery failures propagate; only confirmed absence means missing.
+            const discovered = yield* discoverBranches(repo, remote, budget, options.fetcher);
+            revision = discovered.find((candidate) => candidate.name === branch)?.hash;
+          }
           if (revision) branches = [{ name: branch, hash: revision }];
           if (!revision)
             return yield* new RepositoryError({
