@@ -115,6 +115,7 @@ export async function RepositoryHistory({
             <GitCommitHorizontal size={16} />
             <div>
               <Link
+                prefetch={false}
                 className="commit-message"
                 href={browserUrl(base, "commit", path, commit.hash, { commit: commit.hash })}
               >
@@ -130,6 +131,7 @@ export async function RepositoryHistory({
       </div>
       {history.value.result.next ? (
         <Link
+          prefetch={false}
           href={browserUrl(base, "commits", path, revision, { cursor: history.value.result.next })}
         >
           Older commits

@@ -122,7 +122,10 @@ export async function RepositoryPage({ params, searchParams }: Props) {
             <ul>
               {commit.parents.map((parent) => (
                 <li key={parent}>
-                  <Link href={browserUrl(base, "commit", path, parent, { commit: parent })}>
+                  <Link
+                    prefetch={false}
+                    href={browserUrl(base, "commit", path, parent, { commit: parent })}
+                  >
                     {parent}
                   </Link>
                 </li>
@@ -131,7 +134,9 @@ export async function RepositoryPage({ params, searchParams }: Props) {
           ) : (
             <p>No parents (root commit).</p>
           )}
-          <Link href={browserUrl(base, "tree", path, revision)}>Browse this commit</Link>
+          <Link prefetch={false} href={browserUrl(base, "tree", path, revision)}>
+            Browse this commit
+          </Link>
         </Frame>
       </Shell>
     );
@@ -221,7 +226,10 @@ export async function RepositoryPage({ params, searchParams }: Props) {
     <>
       <div className="latest-commit">
         <GitCommitHorizontal size={15} />
-        <Link href={browserUrl(base, "commit", path, revision, { commit: revision })}>
+        <Link
+          prefetch={false}
+          href={browserUrl(base, "commit", path, revision, { commit: revision })}
+        >
           {data.commit.message.split("\n")[0]}
         </Link>
         <code className="latest-hash">{revision.slice(0, 7)}</code>
@@ -263,6 +271,7 @@ export async function RepositoryPage({ params, searchParams }: Props) {
               <p>Switch branches</p>
               {data.branches.map((branch) => (
                 <Link
+                  prefetch={false}
                   key={branch.name}
                   className={branch.name === data.selectedBranch ? "current" : undefined}
                   href={browserUrl(base, "tree", path, undefined, { branch: branch.name })}
@@ -273,7 +282,11 @@ export async function RepositoryPage({ params, searchParams }: Props) {
               ))}
             </div>
           </details>
-          <Link className="branch-count" href={browserUrl(base, "branches", path, revision)}>
+          <Link
+            prefetch={false}
+            className="branch-count"
+            href={browserUrl(base, "branches", path, revision)}
+          >
             {data.branches.length} branches
           </Link>
           <Clone remote={remote} visibility={data.repository.visibility} />

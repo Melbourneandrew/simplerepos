@@ -49,10 +49,14 @@ function Frame({
     <>
       <section className="repo-heading">
         <div className="repo-owner">
-          <Link href={`/${encodeURIComponent(repository.owner)}`}>{repository.owner}</Link>
+          <Link prefetch={false} href={`/${encodeURIComponent(repository.owner)}`}>
+            {repository.owner}
+          </Link>
           <span>/</span>
           <h1>
-            <Link href={browserUrl(base, "code", [], revision)}>{repository.name}</Link>
+            <Link prefetch={false} href={browserUrl(base, "code", [], revision)}>
+              {repository.name}
+            </Link>
           </h1>
           <Badge variant="outline">{repository.visibility}</Badge>
         </div>
@@ -67,6 +71,7 @@ function Frame({
           ] as const
         ).map(([tab, label, Icon]) => (
           <Link
+            prefetch={false}
             key={tab}
             className={
               tab === section ||
@@ -105,6 +110,7 @@ function Branches({
         <div className="branch-row" key={branch.name}>
           <GitBranch size={15} />
           <Link
+            prefetch={false}
             href={browserUrl(base, section === "commits" ? "commits" : "tree", path, undefined, {
               branch: branch.name,
             })}
@@ -138,11 +144,19 @@ function Content({
     <>
       {path.length > 0 ? (
         <div className="file-breadcrumb">
-          <Link href={root}>{repositoryName}</Link>
+          <Link prefetch={false} href={root}>
+            {repositoryName}
+          </Link>
           {path.map((part, i) => (
             <span key={path.slice(0, i + 1).join("/")}>
               {" "}
-              / <Link href={browserUrl(base, "tree", path.slice(0, i + 1), revision)}>{part}</Link>
+              /{" "}
+              <Link
+                prefetch={false}
+                href={browserUrl(base, "tree", path.slice(0, i + 1), revision)}
+              >
+                {part}
+              </Link>
             </span>
           ))}
         </div>
@@ -162,7 +176,12 @@ function Content({
               {path.length ? (
                 <tr>
                   <td colSpan={3}>
-                    <Link href={browserUrl(base, "tree", path.slice(0, -1), revision)}>..</Link>
+                    <Link
+                      prefetch={false}
+                      href={browserUrl(base, "tree", path.slice(0, -1), revision)}
+                    >
+                      ..
+                    </Link>
                   </td>
                 </tr>
               ) : null}
@@ -175,6 +194,7 @@ function Content({
                   <tr key={entry.name}>
                     <td>
                       <Link
+                        prefetch={false}
                         href={browserUrl(
                           base,
                           entry.type === "tree" ? "tree" : "blob",

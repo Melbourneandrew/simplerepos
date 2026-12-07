@@ -6,7 +6,9 @@ export default function NotFound() {
       <div className="empty-state">
         <h1>Unavailable</h1>
         <p>This page is unavailable or you do not have access.</p>
-        <Link href="/">Back to repositories</Link>
+        <Link prefetch={false} href="/">
+          Back to repositories
+        </Link>
       </div>
     </Shell>
   );

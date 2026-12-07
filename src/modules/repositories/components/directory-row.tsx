@@ -32,7 +32,7 @@ export function DirectoryRow({ repository }: { repository: DirectoryRepository }
     <article className="repo-row">
       <div className="repo-row-heading">
         <h2>
-          <Link className="repo-row-title" href={`/${owner}/${name}`}>
+          <Link prefetch={false} className="repo-row-title" href={`/${owner}/${name}`}>
             {name}
           </Link>
         </h2>
@@ -43,7 +43,10 @@ export function DirectoryRow({ repository }: { repository: DirectoryRepository }
       {description ? <p className="repo-row-description">{description}</p> : null}
       <div className="repo-row-metadata">
         <span>
-          Owner <Link href={`/${owner}`}>{owner}</Link>
+          Owner{" "}
+          <Link prefetch={false} href={`/${owner}`}>
+            {owner}
+          </Link>
         </span>
         {created ? (
           <span>

@@ -20,20 +20,29 @@ export async function Shell({
         Skip to content
       </a>
       <header className="compact-header">
-        <Link className="wordmark" href="/">
+        <Link prefetch={false} className="wordmark" href="/">
           Simple Repos
         </Link>
         <nav className="topnav" aria-label="Main navigation">
-          <Link href="/" aria-current={active === "all" ? "page" : undefined}>
+          <Link prefetch={false} href="/" aria-current={active === "all" ? "page" : undefined}>
             All Repositories
           </Link>
-          <Link href="/?scope=mine" aria-current={active === "yours" ? "page" : undefined}>
+          <Link
+            prefetch={false}
+            href="/?scope=mine"
+            aria-current={active === "yours" ? "page" : undefined}
+          >
             Your Repositories
           </Link>
-          <Link href="/about" aria-current={active === "about" ? "page" : undefined}>
+          <Link
+            prefetch={false}
+            href="/about"
+            aria-current={active === "about" ? "page" : undefined}
+          >
             About
           </Link>
           <Link
+            prefetch={false}
             href={identity.user ? "/account" : "/login"}
             aria-current={active === (identity.user ? "account" : "login") ? "page" : undefined}
           >
@@ -57,7 +66,9 @@ export function Unavailable({ retry = "/" }: { retry?: string }) {
     <section className="empty-state">
       <h1>Temporarily unavailable</h1>
       <p>We couldn’t load this view. Nothing has been treated as an empty result.</p>
-      <Link href={retry}>Try again</Link>
+      <Link prefetch={false} href={retry}>
+        Try again
+      </Link>
     </section>
   );
 }
