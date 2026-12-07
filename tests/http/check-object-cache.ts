@@ -152,7 +152,9 @@ try {
     CREATE TABLE fixture_refs(name TEXT PRIMARY KEY, hash TEXT NOT NULL);
     CREATE TABLE fixture_calls(method TEXT NOT NULL, detail TEXT NOT NULL);
     INSERT INTO fixture_provider VALUES('incarnation-0', '2026-01-01T00:00:00Z');
-    INSERT INTO fixture_refs VALUES('refs/heads/main', '${first}'), ('refs/heads/topic/nested', '${second}');
+    INSERT INTO fixture_refs VALUES
+      ('refs/heads/main', '${first}'), ('refs/heads/topic/nested', '${second}'),
+      ('refs/tags/main', '${second}'), ('refs/heads/${second}', '${first}');
     INSERT INTO users(id,access_issuer,access_sub,username,email) VALUES
       ('local-owner','https://local.invalid','local-owner','local-owner','owner@example.invalid'),
       ('local-other','https://local.invalid','local-other','local-other','other@example.invalid');
@@ -248,6 +250,8 @@ try {
   }
   const warm = { get: 1, info: 1 };
   const cold = { get: 1, info: 2, commit: 1 };
+  const advertisement = { token: 1, revoke: 1, advertise: 1 };
+  const discovery = { ...warm, ...advertisement };
   const pinnedLog = `${first}:51:0`;
   async function page(path: string, text: string, token?: string, status = 200) {
     const response = await http(path, token);
@@ -280,58 +284,39 @@ try {
     await measure(`${label} warm`, { ...warm, ...hit }, act, [...logs]);
   }
 
-  await measure(
-    "default cold objects",
-    { ...warm, info: 2, tree: 1, blob: 1, refLog: 1 },
-    () => page(base, "Fixture initial commit"),
-    ["refs/heads/main:1:0"],
+  await measure("default cold objects", { ...discovery, info: 2, tree: 1, blob: 1 }, () =>
+    page(base, "Fixture initial commit"),
   );
-  await measure(
-    "default warm",
-    { ...warm, refLog: 1 },
-    () => page(base, "Fixture initial commit"),
-    ["refs/heads/main:1:0"],
-  );
-  await measure(
-    "branch warm",
-    { ...warm, refLog: 1 },
-    () => page(`${base}?ref=main`, "Fixture initial commit"),
-    ["refs/heads/main:1:0"],
-  );
+  await measure("default warm", discovery, () => page(base, "Fixture initial commit"));
+  await measure("branch warm", discovery, () => page(`${base}?ref=main`, "Fixture initial commit"));
   fixture.exec(
     `UPDATE fixture_refs SET hash='${second}' WHERE name='refs/heads/main'; UPDATE fixture_provider SET last_push_at='2026-01-02T00:00:00Z';`,
   );
-  await measure(
-    "default after push",
-    { ...cold, refLog: 1 },
-    () => page(base, "Fixture pushed commit"),
-    ["refs/heads/main:1:0"],
+  await measure("default after push", { ...cold, ...advertisement }, () =>
+    page(base, "Fixture pushed commit"),
   );
-  await measure(
-    "branch after push",
-    { ...warm, refLog: 1 },
-    () => page(`${base}?ref=main`, "Fixture pushed commit"),
-    ["refs/heads/main:1:0"],
+  await measure("branch after push", discovery, () =>
+    page(`${base}?ref=main`, "Fixture pushed commit"),
+  );
+  // The same spelling selects different commits in the branch and pinned namespaces.
+  await measure("SHA-shaped branch beats matching object name", discovery, () =>
+    page(`${base}?ref=${second}`, "Fixture initial commit"),
+  );
+  await measure("SHA-shaped branch does not change a pin", warm, () =>
+    page(`${base}?rev=${second}`, "Fixture pushed commit"),
   );
   await measure("old pin after push", warm, () => page(rootUrl, "Fixture initial commit"));
   fixture.exec("DELETE FROM fixture_refs WHERE name='refs/heads/main'");
-  await measure(
-    "default deleted",
-    { ...warm, refLog: 1 },
-    () => page(base, "established default branch is missing"),
-    ["refs/heads/main:1:0"],
+  await measure("default deleted, tag remains", discovery, () =>
+    page(base, "established default branch is missing"),
   );
-  await measure(
-    "branch deleted",
-    { ...warm, refLog: 1 },
-    () => page(`${base}?ref=main`, "selected revision is unavailable"),
-    ["refs/heads/main:1:0"],
+  await measure("branch deleted, tag remains", discovery, () =>
+    page(`${base}?ref=main`, "selected revision is unavailable"),
   );
   fixture.exec("UPDATE repos SET default_branch=NULL");
   await measure("ambiguous default", warm, () =>
     page(base, "first push is still being reconciled"),
   );
-  const discovery = { ...warm, token: 1, revoke: 1, advertise: 1 };
   await measure("explicit Branches", discovery, () => page(`${base}/branches`, "topic/nested"));
   // Simulate a distinct never-pushed incarnation, not a revision that became empty on deletion.
   fresh();
@@ -419,7 +404,7 @@ try {
         {
           get: 2,
           info: width === 994 ? 3 : 2,
-          refLog: 1,
+          ...advertisement,
           historyLog: 1,
           commit: width === 994 ? 1 : 0,
         },
@@ -433,7 +418,7 @@ try {
           await expect(tab.getByRole("link", { name: "Fixture pushed commit" })).toBeVisible();
           await fits();
         },
-        ["refs/heads/topic/nested:1:0", `${second}:51:0`],
+        [`${second}:51:0`],
       );
       await context.close();
       console.log(
@@ -445,7 +430,7 @@ try {
   }
   console.table(table);
   console.log(
-    "PASS built-Worker immutable cache, live refs, explicit discovery, and private access",
+    "PASS built-Worker immutable cache, exact branch discovery, pinned history, and private access",
   );
 } catch (error) {
   console.table(table);

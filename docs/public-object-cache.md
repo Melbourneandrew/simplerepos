@@ -1,13 +1,22 @@
-# Token-free browser reads and public object reuse
+# Token-free pinned reads and public object reuse
 
-Ordinary code, file, raw, commit and history navigation never creates an Artifacts
-transport token. Default and explicit branch selectors use fresh native
-`log({ref: "refs/heads/<validated-name>", limit: 1})` resolution. Revision syntax
-is not interpreted as a branch. A full pinned hash bypasses resolution entirely.
-Canonical commit metadata comes from `readCommit`, not the resolution log.
+Pinned code, file, raw, commit and history navigation creates no Artifacts transport
+tokens. Default and explicit **branch** selectors use one fresh, complete, validated
+Git advertisement per operation, selecting only the exact `refs/heads/<name>` match.
+They do not use native short-name log results: that API also accepts tags and hashes,
+so a successful lookup alone does not prove the requested branch exists. The existing
+scoped read-token TTL, exact destination checks, parser bounds and revocation apply.
+Discovery failures remain failures, never false missing-branch or empty results.
+Canonical commit metadata still comes from `readCommit`.
 
-Full branch enumeration is on demand through **Branches** / **Browse all branches**.
-It retains the existing bounded scoped-token advertisement and revocation flow.
+**Correction to PR31:** production evidence invalidated its full-ref native-log
+assumption. Short `main` works in Andrew's probe, but full `refs/heads/main` does not;
+short-name namespace ambiguity prevents a safe token-free branch fast path with the
+currently documented API. See [repair evidence and release note](branch-resolution-repair.md).
+This restores one token/discovery/revoke attempt for unpinned default/named-branch
+navigation, not pinned navigation. No extra discovery occurs on error or pinned history.
+
+The full branch list remains on demand through **Branches** / **Browse all branches**.
 The history picker preserves its history destination and path through this list.
 No mutable ref snapshot is cached. Missing established defaults never fall back to
 another branch. Without an established default, native `lastPushAt: null` proves a
@@ -78,16 +87,16 @@ For a small public root with one README, measured binding calls per coordinator 
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | Cold pinned browse | 1 | 2 | 0 | 1 | 1 | 1 | 0 / 0 / 0 |
 | Warm pinned browse | 1 | 1 | 0 | 0 | 0 | 0 | 0 / 0 / 0 |
-| Cold default/branch browse | 1 | 2 | 1 | 1 | 1 | 1 | 0 / 0 / 0 |
-| Warm default/branch browse | 1 | 1 | 1 | 0 | 0 | 0 | 0 / 0 / 0 |
-| Push to new commit, unchanged tree/blob | 1 | 2 | 1 | 1 | 0 | 0 | 0 / 0 / 0 |
+| Cold default/branch browse | 1 | 2 | 0 | 1 | 1 | 1 | 1 / 1 / 1 |
+| Warm default/branch browse | 1 | 1 | 0 | 0 | 0 | 0 | 1 / 1 / 1 |
+| Push to new commit, unchanged tree/blob | 1 | 2 | 0 | 1 | 0 | 0 | 1 / 1 / 1 |
 | Warm pinned history | 1 | 1 | 1 | 0 | 0 | 0 | 0 / 0 / 0 |
 | Explicit Branches | 1 | 1 | 0 | 0 | 0 | 0 | 1 / 1 / 1 |
 | Private owner pinned browse, repeated | 1 | 1 | 0 | 1 | 1 | 1 | 0 / 0 / 0 |
 
 Cold publication adds one provider info and two D1 reads; warm hits still authorize
-and verify mapping. Before this change, ordinary browse also performed one token
-creation, ref HTTP request and revoke attempt. Warm pinned browse now eliminates all
+and verify mapping. Unpinned branch browse retains one scoped token creation, ref HTTP
+request and revoke attempt for exact namespace resolution. Warm pinned browse eliminates all
 three immutable reads in this fixture; warm default browse retains fresh resolution.
 Counts describe local controlled fixtures, not hosted provider telemetry. Branch/default
 history renders resolution plus a separate pinned history operation, so its page totals
@@ -114,14 +123,15 @@ is denied except the synthetic scoped branch advertisement. Never deploy this fi
 The built-Worker run confirmed cold/warm root, nested file, raw, commit and history
 counts, no-store responses, new provider-incarnation isolation, fresh pushes/deletions,
 token-free ambiguous/never-pushed states, and public-to-private transitions. Warm root,
-file, raw and commit requests used only one `get` and one `info`; warm pinned history
+pinned file, raw and commit requests used only one `get` and one `info`; warm pinned history
 also used one native history log. Private owners performed native reads on each request;
 anonymous/non-owner private requests made zero provider calls. Explicit Branches used
-one token, advertisement and revoke attempt. Keyboard branch-picker navigation preserved
+one token, advertisement and revoke attempt; default/named-branch resolution now does
+the same rather than a native short-name lookup. Keyboard branch-picker navigation preserved
 history/path with JavaScript disabled at 994px and 320px. A narrowly scoped hash-wrapping
 rule keeps the full history revision visible without mobile horizontal overflow.
 
-The existing Clone matrix (994/390/320px, JS on/off and touch), spacing/breadcrumb
+The PR31 Clone matrix (994/390/320px, JS on/off and touch), spacing/breadcrumb
 matrices, crawler/robots/host and no-prefetch checks, and native strict-Origin form
 checks also passed locally. Unit/integration coverage includes native Git smart-HTTP
 and receive-pack regressions. These are local results, not hosted OTP or production

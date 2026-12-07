@@ -50,6 +50,8 @@ async function fixture(cache: PublicObjectCache | false = false) {
     committedAt: 2,
   };
   let refs = [{ name: "main", hash: a }];
+  let tags: { name: string; hash: string }[] = [];
+  let advertisementFailure: (() => Promise<Response>) | undefined;
   let infoOverride: Partial<ArtifactsRepoInfo> = {};
   let missingProvider = false;
   let milliseconds = 15000;
@@ -89,9 +91,17 @@ async function fixture(cache: PublicObjectCache | false = false) {
     },
     log: async (options?: { ref?: string; limit?: number }) => {
       calls.push(`log:${options?.ref}:${options?.limit}`);
-      const hash = options?.ref?.startsWith("refs/heads/")
-        ? refs.find((ref) => `refs/heads/${ref.name}` === options.ref)?.hash
-        : options?.ref;
+      // Confirmed remote behavior: short branches and full hashes work; full refs
+      // and HEAD do not. Tag-first is an adversarial ambiguity, not a claimed
+      // provider precedence guarantee; production must never depend on it.
+      const ref = options?.ref;
+      const hash =
+        !ref || ref === "HEAD" || ref.startsWith("refs/")
+          ? undefined
+          : /^[a-f0-9]{40}$/.test(ref)
+            ? ref
+            : (tags.find((tag) => tag.name === ref)?.hash ??
+              refs.find((branch) => branch.name === ref)?.hash);
       return hash === a ? [commit] : hash === b ? [{ ...commit, hash: b }] : [];
     },
     [Symbol.dispose]: () => {
@@ -119,11 +129,14 @@ async function fixture(cache: PublicObjectCache | false = false) {
   };
   const fetcher: typeof fetch = async () => {
     calls.push("refs");
-    const advertisement = refs.length
-      ? `${refs
-          .map((ref, i) =>
-            pkt(`${ref.hash} refs/heads/${ref.name}${i === 0 ? "\0multi_ack" : ""}\n`),
-          )
+    if (advertisementFailure) return advertisementFailure();
+    const all = [
+      ...refs.map((ref) => ({ ...ref, name: `refs/heads/${ref.name}` })),
+      ...tags.map((tag) => ({ ...tag, name: `refs/tags/${tag.name}` })),
+    ];
+    const advertisement = all.length
+      ? `${all
+          .map((ref, i) => pkt(`${ref.hash} ${ref.name}${i === 0 ? "\0multi_ack" : ""}\n`))
           .join("")}0000`
       : "0000";
     return new Response(advertisement, {
@@ -149,6 +162,12 @@ async function fixture(cache: PublicObjectCache | false = false) {
     },
     commit,
     service,
+    tags: (value: typeof tags) => {
+      tags = value;
+    },
+    failAdvertisement: (value?: () => Promise<Response>) => {
+      advertisementFailure = value;
+    },
     refs: (value: typeof refs) => {
       refs = value;
     },
@@ -195,7 +214,7 @@ test("branch selection resolves once; all content/raw/commit reads stay pinned a
     assert.equal(result.kind, "content");
     if (result.kind !== "content") throw new Error("expected content");
     assert.equal(result.revision, a);
-    assert.equal(f.calls.filter((c) => c === "refs").length, 0);
+    assert.equal(f.calls.filter((c) => c === "refs").length, 1);
     assert.ok(f.calls.includes(`tree:${tree}`));
     assert.equal("artifactName" in result.repository, false);
     assert.equal("requestKey" in result.repository, false);
@@ -206,7 +225,7 @@ test("branch selection resolves once; all content/raw/commit reads stay pinned a
     const detail = await run(f.service.commit(request, result.revision));
     assert.equal(detail.result.hash, a);
     assert.equal(detail.result.message, "Full message\n\nDetails");
-    assert.equal(f.calls.filter((c) => c === "refs").length, 0);
+    assert.equal(f.calls.filter((c) => c === "refs").length, 1);
   } finally {
     await f.dispose();
   }
@@ -343,11 +362,16 @@ test("lightweight resolution verifies branch/default commits without reading an 
       assert.equal(snapshot.selectedBranch, "main");
       assert.equal(snapshot.repository.name, "public");
       assert.equal("artifactName" in snapshot.repository, false);
-      assert.equal(f.calls.filter((c) => c === "refs").length, 0);
+      assert.equal(f.calls.filter((c) => c === "refs").length, 1);
       assert.ok(f.calls.includes(`commit:${a}`));
       assert.equal(
         (await run(f.service.history(request, snapshot.revision))).result.commits.length,
         1,
+      );
+      assert.equal(
+        f.calls.filter((c) => c === "refs").length,
+        1,
+        "pinned history adds no discovery",
       );
       assert.equal(
         f.calls.some((c) => /^(tree|blob):/.test(c)),
@@ -435,19 +459,19 @@ test("public cold/warm pinned reads eliminate discoveries and repeated object re
     await f.dispose();
   }
 });
-test("native branch reads observe pushes/deletions, pinned content stays stable, enumeration is on demand", async () => {
+test("exact branch discovery observes pushes/deletions once per operation; pinned content stays token-free", async () => {
   const f = await fixture(new PublicObjectCache());
   try {
     const request = { owner: "alice", name: "public" };
     assert.equal((await run(f.service.browse(request))).kind, "content");
-    assert.equal(f.calls.filter((c) => c === "log:refs/heads/main:1").length, 1);
+    assert.equal(f.calls.filter((c) => c === "refs").length, 1);
     assert.equal(f.calls.filter((c) => c.startsWith("commit:")).length, 1);
     f.calls.length = 0;
     f.refs([{ name: "main", hash: b }]);
     const fresh = await run(f.service.browse(request));
     assert.ok(fresh.kind === "content" && fresh.revision === b);
     assert.deepEqual(objectCalls(f.calls), [`commit:${b}`]);
-    assert.equal(f.calls.filter((c) => c === "log:refs/heads/main:1").length, 1);
+    assert.equal(f.calls.filter((c) => c === "refs").length, 1);
     const pinned = await run(f.service.browse(request, { kind: "commit", hash: a }));
     assert.ok(pinned.kind === "content" && pinned.revision === a);
     f.refs([]);
@@ -458,7 +482,7 @@ test("native branch reads observe pushes/deletions, pinned content stays stable,
         "revision_missing",
       );
     }
-    assert.equal(f.calls.filter((c) => /^(token|refs)/.test(c)).length, 0);
+    assert.equal(f.calls.filter((c) => c.startsWith("log:")).length, 0);
     f.refs([{ name: "feature/new", hash: b }]);
     f.calls.length = 0;
     assert.deepEqual((await run(f.service.branches(request))).branches, [
@@ -624,7 +648,7 @@ test("large/raw variants and invalid content cannot seed an inline cache or cros
   }
 });
 
-test("branch log metadata cannot replace a missing or invalid canonical commit", async () => {
+test("exact branch resolution still requires a valid canonical commit", async () => {
   for (const cache of [false, new PublicObjectCache()] as const) {
     const f = await fixture(cache);
     try {
@@ -738,6 +762,111 @@ test("cache storage failure degrades to native reads without failing responses",
       );
       assert.equal(objectCalls(f.calls).length, 3);
     }
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("remote-observed native ref shapes cannot cause a false missing default", async () => {
+  const f = await fixture(new PublicObjectCache());
+  try {
+    for (const ref of ["main", a]) assert.equal((await f.repo.log({ ref, limit: 1 }))[0]?.hash, a);
+    for (const ref of ["refs/heads/main", "HEAD", "nonexistent"])
+      assert.deepEqual(await f.repo.log({ ref, limit: 1 }), []);
+    f.calls.length = 0;
+    const result = await run(f.service.browse({ owner: "alice", name: "public" }));
+    assert.ok(
+      result.kind === "content" && result.revision === a && result.selectedBranch === "main",
+    );
+    assert.equal(f.calls.filter((c) => c === "refs").length, 1);
+    assert.equal(f.calls.filter((c) => c.startsWith("token:")).length, 1);
+    assert.equal(f.calls.filter((c) => c === "revoke").length, 1);
+    assert.equal(f.calls.filter((c) => c.startsWith("log:")).length, 0);
+  } finally {
+    await f.dispose();
+  }
+});
+test("exact branch identity wins over tag/hash aliases and never substitutes another branch", async () => {
+  const f = await fixture(new PublicObjectCache());
+  try {
+    const request = { owner: "alice", name: "public" };
+    for (const name of ["main", "topic/nested", a, "HEAD", "refs/heads/main", "café"]) {
+      f.refs([{ name, hash: b }]);
+      f.tags([{ name, hash: a }]);
+      f.calls.length = 0;
+      const result = await run(f.service.browse(request, { kind: "branch", name }));
+      assert.ok(
+        result.kind === "content" && result.revision === b && result.selectedBranch === name,
+        name,
+      );
+      assert.equal(f.calls.filter((c) => c === "refs").length, 1);
+      assert.equal(f.calls.filter((c) => c.startsWith("log:")).length, 0);
+      f.refs([{ name: "remaining", hash: b }]);
+      assert.equal(
+        await reason(f.service.browse(request, { kind: "branch", name })),
+        "revision_missing",
+        name,
+      );
+    }
+    f.tags([{ name: "main", hash: a }]);
+    assert.equal(
+      (await f.repo.log({ ref: "main", limit: 1 }))[0]?.hash,
+      a,
+      "a tag can still resolve after branch deletion",
+    );
+    assert.equal(await reason(f.service.browse(request)), "default_missing");
+    assert.equal(
+      (await run(f.service.browse(request, { kind: "commit", hash: a }))).kind,
+      "content",
+    );
+  } finally {
+    await f.dispose();
+  }
+});
+test("discovery provider failures never become false missing; warmed pins bypass discovery", async () => {
+  const f = await fixture(new PublicObjectCache());
+  try {
+    const request = { owner: "alice", name: "public" };
+    await run(f.service.browse(request, { kind: "commit", hash: a }));
+    for (const failure of [
+      async () => {
+        throw Error("provider unavailable");
+      },
+      async () => new Response("unavailable", { status: 503 }),
+      async () =>
+        new Response("0008bad", {
+          headers: { "content-type": "application/x-git-upload-pack-advertisement" },
+        }),
+    ]) {
+      f.failAdvertisement(failure);
+      f.calls.length = 0;
+      assert.equal(await reason(f.service.browse(request)), "unavailable");
+      assert.equal(f.calls.filter((c) => c === "refs").length, 1);
+      assert.equal(f.calls.filter((c) => c === "revoke").length, 1);
+      f.calls.length = 0;
+      await run(f.service.browse(request, { kind: "commit", hash: a }));
+      await run(f.service.commit(request, a));
+      await run(f.service.raw(request, a, ["README.md"]));
+      await run(f.service.history(request, a));
+      assert.equal(f.calls.filter((c) => /^(token|refs|revoke)/.test(c)).length, 0);
+    }
+    f.failAdvertisement(() => new Promise(() => {}));
+    f.budget(200);
+    assert.equal(await reason(f.service.browse(request)), "timeout");
+    f.failAdvertisement();
+    f.budget(15000);
+    assert.equal(
+      (await run(f.service.browse(request))).kind,
+      "content",
+      "failed discovery is not cached",
+    );
+    await f.db.prepare("UPDATE repos SET visibility='private' WHERE id='public'").run();
+    f.calls.length = 0;
+    assert.equal(await reason(f.service.browse(request)), "not_found");
+    assert.equal(await reason(f.service.browse({ ...request, viewerId: "bob" })), "not_found");
+    assert.deepEqual(f.calls, []);
+    assert.equal((await run(f.service.browse({ ...request, viewerId: "alice" }))).kind, "content");
+    assert.equal(f.calls.filter((c) => c === "refs").length, 1);
   } finally {
     await f.dispose();
   }

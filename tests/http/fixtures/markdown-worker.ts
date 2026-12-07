@@ -36,6 +36,16 @@ export default {
   async fetch(request: Request, env: CloudflareEnv, ctx: ExecutionContext) {
     const assets = env.ASSETS;
     if (!assets) throw Error("Missing local fixture assets");
+    const commit: ArtifactsCommitMetadata = {
+      hash: revision,
+      treeHash: tree,
+      message: "Local Markdown fixture",
+      parents: [],
+      author: { name: "Fixture", email: "fixture@example.invalid" },
+      committer: { name: "Fixture", email: "fixture@example.invalid" },
+      authoredAt: 1,
+      committedAt: 1,
+    };
     const repo = {
       info: async () => ({
         id: "local-docs",
@@ -43,6 +53,7 @@ export default {
         remote:
           "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.artifacts.cloudflare.net/git/simplerepos/local-docs.git",
         readOnly: false,
+        lastPushAt: "2026-01-01T00:00:00Z",
       }),
       createToken: async () => {
         const expires = Math.floor(Date.now() / 1000) + 60;
@@ -54,18 +65,10 @@ export default {
         };
       },
       revokeToken: async () => true,
-      readCommit: async () => ({
-        hash: revision,
-        treeHash: tree,
-        message: "Local Markdown fixture",
-        parents: [],
-        author: { name: "Fixture", email: "fixture@example.invalid" },
-        committer: { name: "Fixture", email: "fixture@example.invalid" },
-        authoredAt: 1,
-        committedAt: 1,
-      }),
-      async log() {
-        return [await this.readCommit()];
+      readCommit: async (hash: string) => (hash === revision ? commit : null),
+      async log({ ref, limit = 50, offset = 0 }: Parameters<ArtifactsRepo["log"]>[0] = {}) {
+        // Match observed provider behavior: neither HEAD nor refs/heads/main resolves.
+        return (ref === "main" || ref === revision) && offset === 0 && limit > 0 ? [commit] : [];
       },
       readTree: async (hash: string) =>
         hash === tree
@@ -89,6 +92,8 @@ export default {
           ? repo
           : {
               ...repo,
+              readCommit: async () => null,
+              log: async () => [],
               info: async () => ({
                 ...(await repo.info()),
                 lastPushAt: null,

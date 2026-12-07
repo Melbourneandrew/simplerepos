@@ -1,5 +1,4 @@
 import { Effect, Schema } from "effect";
-import { validRefName } from "../../git/protocol";
 import type { ObjectCacheScope } from "./object-cache";
 
 export class ContentError extends Schema.TaggedError<ContentError>()("ContentError", {
@@ -379,20 +378,4 @@ export const readHistory = Effect.fnUntraced(function* (
   if (commits.length > 0 && commits.length < 51 && commits.at(-1)?.parents.length !== 0)
     return yield* unsupported();
   return { commits: commits.slice(0, 50), hasMore: commits.length === 51 };
-});
-
-/** Native binding resolves an exact branch freshly, without a transport token. */
-export const resolveBranchCommit = Effect.fnUntraced(function* (
-  repo: Pick<ArtifactsRepo, "log">,
-  call: ReadCall,
-  branch: string,
-) {
-  const ref = `refs/heads/${branch}`;
-  if (!validRefName(ref) || new TextEncoder().encode(ref).byteLength > 65516) return undefined;
-  const input = yield* call(() => repo.log({ ref, limit: 1 }));
-  if (!Array.isArray(input) || input.length > 1) return yield* unsupported();
-  if (!input.length) return undefined;
-  const commit = yield* validateCommit(input[0]);
-  // Resolve only: canonical commit cache entries come from readCommit(), not log().
-  return commit.hash;
 });
