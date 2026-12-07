@@ -28,7 +28,10 @@ export async function Directory({
       <Shell active={active}>
         <h1>Your repositories</h1>
         <p>
-          <Link href="/login">Sign in</Link> to see your public and private repositories.
+          <Link prefetch={false} href="/login">
+            Sign in
+          </Link>{" "}
+          to see your public and private repositories.
         </p>
       </Shell>
     );
@@ -70,7 +73,7 @@ export async function Directory({
           </button>
         </form>
         {context.viewer ? (
-          <Link className="live-button" href="/new">
+          <Link prefetch={false} className="live-button" href="/new">
             New Repository
           </Link>
         ) : null}

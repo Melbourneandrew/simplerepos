@@ -1,3 +1,4 @@
+import { crawlerResponse } from "./crawlers";
 import { canonicalRequest } from "./http";
 
 export const PRODUCTION_ORIGIN = "https://simplrepos.com";
@@ -29,6 +30,8 @@ export function routeRequest(request: Request, canonicalOrigin: string): Request
     (canonicalOrigin !== PRODUCTION_ORIGIN || !canonicalRequest(request, LEGACY_ORIGIN))
   )
     return unavailable();
+  const crawler = crawlerResponse(request);
+  if (crawler) return crawler;
   const url = new URL(request.url);
   // OpenNext reconstructs queries before route handlers. Enforce the existing raw
   // Git query contract here too, before a bare '?' or encoded key can be normalized.
