@@ -772,6 +772,9 @@ h1 {
   font-size: 12px;
   color: #969ca1;
 }
+.history-revision {
+  overflow-wrap: anywhere;
+}
 .commit-row {
   display: flex;
   gap: 16px;

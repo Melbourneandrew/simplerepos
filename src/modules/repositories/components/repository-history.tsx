@@ -36,17 +36,18 @@ export async function RepositoryHistory({
   const resolution =
     selection.kind === "commit" ? undefined : await readOutcome(reads.resolve(request, selection));
   if (resolution && !resolution.ok) {
-    const branches = ["default_missing", "revision_missing"].includes(resolution.error.reason)
-      ? await readOutcome(reads.branches(request))
-      : undefined;
-    const notice = <Notice error={resolution.error} retry={retry(resolution.error.revision)} />;
-    return branches?.ok ? (
-      <Frame repository={branches.value.repository} base={base} path={path} section="commits">
-        {notice}
-        <Branches branches={branches.value.branches} base={base} section="commits" path={path} />
-      </Frame>
-    ) : (
-      notice
+    return (
+      <>
+        <Notice error={resolution.error} retry={retry(resolution.error.revision)} />
+        <Link
+          prefetch={false}
+          href={browserUrl(base, "branches", path, resolution.error.revision, {
+            branchView: "commits",
+          })}
+        >
+          Browse branches
+        </Link>
+      </>
     );
   }
   const snapshot = resolution?.ok ? resolution.value : undefined;
@@ -72,12 +73,6 @@ export async function RepositoryHistory({
   if (!revision) return <Notice error={{ reason: "revision_missing" }} retry={retry()} />;
   const history = await readOutcome(reads.history(request, revision, cursor));
   if (!history.ok) return <Notice error={history.error} retry={retry(revision)} />;
-  // history() supplies the authorized summary, so optional branch discovery can
-  // fail independently without suppressing a healthy first-parent log.
-  const branchResult =
-    snapshot?.kind === "resolved"
-      ? { ok: true as const, value: snapshot }
-      : await readOutcome(reads.branches(request));
   return (
     <Frame
       repository={history.value.repository}
@@ -92,22 +87,23 @@ export async function RepositoryHistory({
             {snapshot?.kind === "resolved" ? snapshot.selectedBranch : revision.slice(0, 7)} ·
             Switch branches
           </summary>
-          {branchResult.ok ? (
-            <Branches
-              branches={branchResult.value.branches}
-              base={base}
-              section="commits"
-              path={path}
-            />
-          ) : (
-            <Notice error={branchResult.error} retry={retry(revision)} />
-          )}
+          <div className="popover">
+            {snapshot?.kind === "resolved" ? (
+              <Branches branches={snapshot.branches} base={base} section="commits" path={path} />
+            ) : null}
+            <Link
+              prefetch={false}
+              href={browserUrl(base, "branches", path, revision, { branchView: "commits" })}
+            >
+              Browse all branches
+            </Link>
+          </div>
         </details>
         <Clone remote={remote} visibility={history.value.repository.visibility} />
       </div>
       <h2>First-parent history</h2>
       <p className="muted">
-        50 commits per page · pinned at <code>{revision}</code>
+        50 commits per page · pinned at <code className="history-revision">{revision}</code>
       </p>
       <div className="bordered-list">
         {history.value.result.commits.map((commit) => (

@@ -48,18 +48,22 @@ export function parseView(view: string[], query: Query) {
         : branch
           ? { kind: "branch", name: branch }
           : { kind: "default" };
-  return { section, path, selection, cursor: one(query, "cursor") };
+  const branchView = one(query, "branchView");
+  if (branchView !== undefined && (section !== "branches" || branchView !== "commits"))
+    throw new Error("request");
+  return { section, path, selection, cursor: one(query, "cursor"), branchView };
 }
 export function browserUrl(
   base: string,
   section: Section = "code",
   path: readonly string[] = [],
   revision?: string,
-  options: { branch?: string; cursor?: string; commit?: string } = {},
+  options: { branch?: string; cursor?: string; commit?: string; branchView?: "commits" } = {},
 ) {
   const query = new URLSearchParams();
   if (revision) query.set("rev", revision);
   else if (options.branch) query.set("ref", options.branch);
+  if (section === "branches" && options.branchView) query.set("branchView", options.branchView);
   if (options.cursor) query.set("cursor", options.cursor);
   const routePath = section === "tree" || section === "blob";
   if (!routePath) for (const part of path) query.append("path", part);

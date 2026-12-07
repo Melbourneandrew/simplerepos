@@ -91,6 +91,7 @@ export default {
               ...repo,
               info: async () => ({
                 ...(await repo.info()),
+                lastPushAt: null,
                 id: name,
                 name,
                 remote:
