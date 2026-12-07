@@ -117,7 +117,7 @@ test("missing default offers on-demand branches without discovering or substitut
   );
   assert.deepEqual(f.calls, ["resolve"]);
   assert.match(output, /established default branch is missing/);
-  assert.match(output, /branches\?path=src&amp;path=file.ts/);
+  assert.match(output, /branches\?branchView=commits&amp;path=src&amp;path=file.ts/);
   assert.doesNotMatch(output, /Healthy history|fresh start/);
 });
 test("uncertain initialization is retryable, while confirmed empty history offers first-push instructions", async () => {

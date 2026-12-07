@@ -36,7 +36,7 @@ export async function RepositoryPage({ params, searchParams }: Props) {
       </Shell>
     );
   }
-  const { section, path, selection, cursor } = parsed;
+  const { section, path, selection, cursor, branchView } = parsed;
   const link = (revision?: string, target: Section = section) =>
     browserUrl(
       base,
@@ -80,7 +80,7 @@ export async function RepositoryPage({ params, searchParams }: Props) {
                 selection.kind === "branch" ? selection.name : result.value.repository.defaultBranch
               }
               base={base}
-              section={section}
+              section={branchView === "commits" ? "commits" : section}
               path={path}
             />
           </Frame>

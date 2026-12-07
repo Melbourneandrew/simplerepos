@@ -39,7 +39,12 @@ export async function RepositoryHistory({
     return (
       <>
         <Notice error={resolution.error} retry={retry(resolution.error.revision)} />
-        <Link prefetch={false} href={browserUrl(base, "branches", path, resolution.error.revision)}>
+        <Link
+          prefetch={false}
+          href={browserUrl(base, "branches", path, resolution.error.revision, {
+            branchView: "commits",
+          })}
+        >
           Browse branches
         </Link>
       </>
@@ -86,7 +91,10 @@ export async function RepositoryHistory({
             {snapshot?.kind === "resolved" ? (
               <Branches branches={snapshot.branches} base={base} section="commits" path={path} />
             ) : null}
-            <Link prefetch={false} href={browserUrl(base, "branches", path, revision)}>
+            <Link
+              prefetch={false}
+              href={browserUrl(base, "branches", path, revision, { branchView: "commits" })}
+            >
               Browse all branches
             </Link>
           </div>

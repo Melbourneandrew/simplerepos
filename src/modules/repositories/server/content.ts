@@ -393,7 +393,6 @@ export const resolveBranchCommit = Effect.fnUntraced(function* (
   if (!Array.isArray(input) || input.length > 1) return yield* unsupported();
   if (!input.length) return undefined;
   const commit = yield* validateCommit(input[0]);
-  if (call.objects?.json("commit", commit.hash) === undefined)
-    call.objects?.putJson("commit", commit.hash, commit);
+  // Resolve only: canonical commit cache entries come from readCommit(), not log().
   return commit.hash;
 });

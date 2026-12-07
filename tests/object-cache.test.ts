@@ -79,3 +79,15 @@ test("invalid hashes, excessive identities, storage errors and oversized blobs b
   broken.publish();
   assert.equal(broken.json("tree", a), undefined);
 });
+
+test("concurrent scopes share a staging cap and release it on discard", () => {
+  const cache = new PublicObjectCache();
+  const scopes = Array.from({ length: 8 }, (_, i) => cache.scope([String(i)]));
+  for (const scope of scopes) scope.putBlob(a, 512 * 1024, new Blob([new Uint8Array(400 * 1024)]));
+  assert.equal(scopes.filter((scope) => scope.pending()).length, 2);
+  scopes[0].discard();
+  scopes[0].discard();
+  scopes[3].putBlob(a, 512 * 1024, new Blob([new Uint8Array(400 * 1024)]));
+  assert.equal(scopes[3].pending(), true);
+  for (const scope of scopes) scope.discard();
+});

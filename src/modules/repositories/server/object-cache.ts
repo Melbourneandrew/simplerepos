@@ -12,6 +12,7 @@ type Entry = { value: string | Blob; bytes: number; expires: number };
 export class PublicObjectCache {
   private readonly entries = new Map<string, Entry>();
   private bytes = 0;
+  private stagedBytes = 0;
   constructor(
     private readonly limits = {
       entries: 128,
@@ -54,7 +55,9 @@ export class PublicObjectCache {
     this.bytes += bytes;
   }
   /** Identity includes installation, authorized D1 repo/owner and verified provider incarnation. */
-  scope(identity: readonly string[]): ObjectCacheScope & { pending(): boolean; publish(): void } {
+  scope(
+    identity: readonly string[],
+  ): ObjectCacheScope & { pending(): boolean; publish(): void; discard(): void } {
     const prefix = JSON.stringify(["git-objects-v1", ...identity]);
     const key = (kind: string, hash: string) => {
       if (prefix.length > 4096 || !/^[a-f0-9]{40}$/.test(hash))
@@ -69,14 +72,25 @@ export class PublicObjectCache {
       const size =
         (typeof value === "string" ? new TextEncoder().encode(value).byteLength : value.size) +
         new TextEncoder().encode(key).byteLength;
-      if (size > this.limits.entryBytes || staged.size >= 16 || stagedBytes + size > 1024 * 1024)
+      if (
+        size > this.limits.entryBytes ||
+        staged.size >= 16 ||
+        this.stagedBytes + size > 1024 * 1024
+      )
         return;
       if (!staged.has(key)) {
         staged.set(key, value);
         stagedBytes += size;
+        this.stagedBytes += size;
       }
     };
+    const discard = () => {
+      this.stagedBytes -= stagedBytes;
+      staged.clear();
+      stagedBytes = 0;
+    };
     return {
+      discard,
       pending: () => staged.size > 0,
       publish: () => {
         try {
@@ -84,8 +98,7 @@ export class PublicObjectCache {
         } catch {
           /* optional cache */
         }
-        staged.clear();
-        stagedBytes = 0;
+        discard();
       },
       json: (kind, hash) => {
         try {

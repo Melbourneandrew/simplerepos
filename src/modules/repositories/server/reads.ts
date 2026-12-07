@@ -152,6 +152,7 @@ export function makeRepositoryReads(
               /* cache failure falls through to native reads */
             }
           }
+          yield* Effect.addFinalizer(() => Effect.sync(() => staged?.discard()));
           const result = yield* use(repo, remote, budget, call, info);
           if (staged?.pending() && budget.remaining > 100) {
             // Do not publish candidates if visibility/mapping changed during native IO.
@@ -186,7 +187,7 @@ export function makeRepositoryReads(
             if (eligible) staged.publish();
           }
           return result;
-        }),
+        }).pipe(Effect.scoped),
     ).pipe(
       Effect.mapError((error) => (error instanceof ArtifactError ? unavailable(error) : error)),
     );
@@ -233,17 +234,16 @@ export function makeRepositoryReads(
       Effect.mapError(() => new RepositoryError({ reason: "request" })),
     );
     let revision = selected.kind === "commit" ? selected.hash : undefined;
-    return yield* scoped(repository, budget, (repo, remote, budget, call, info) =>
+    return yield* scoped(repository, budget, (repo, _remote, _budget, call, info) =>
       Effect.gen(function* () {
         let branches: { name: string; hash: string }[] = [];
         if (selected.kind !== "commit") {
           const branch = selected.kind === "branch" ? selected.name : repository.defaultBranch;
           if (branch === null) {
-            // A never-pushed repo is provably empty. Legacy/ambiguous metadata
-            // still requires one bounded discovery to avoid claiming false emptiness.
+            // Only authoritative never-pushed metadata proves emptiness. Ambiguous
+            // state is recoverable through the explicit Branches view, never discovery here.
             if (info.lastPushAt !== null)
-              branches = yield* discoverBranches(repo, remote, budget, options.fetcher);
-            if (branches.length > 0) return yield* new RepositoryError({ reason: "initializing" });
+              return yield* new RepositoryError({ reason: "initializing" });
             return yield* use(repo, call, {
               kind: "empty",
               repository: summary(repository, request.viewerId),
