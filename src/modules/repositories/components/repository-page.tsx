@@ -46,6 +46,7 @@ export async function RepositoryPage({ params, searchParams }: Props) {
       {
         branch: selection.kind === "branch" ? selection.name : undefined,
         cursor,
+        branchView: branchView === "commits" ? branchView : undefined,
         commit: section === "commit" ? view[1] : undefined,
       },
     );

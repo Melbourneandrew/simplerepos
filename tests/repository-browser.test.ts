@@ -267,3 +267,29 @@ test("nested breadcrumbs use the actual repository name and preserve revision an
   assert.ok(output.includes(`href="${base}/tree/docs?rev=${sha}">..</a>`));
   assert.doesNotMatch(output, />Root</);
 });
+
+test("on-demand branch selection preserves history/path and validates its destination", () => {
+  const url = browserUrl(base, "branches", ["src", "file.ts"], sha, { branchView: "commits" });
+  assert.equal(url, `${base}/branches?rev=${sha}&branchView=commits&path=src&path=file.ts`);
+  const parsed = parseView(["branches"], {
+    rev: sha,
+    branchView: "commits",
+    path: ["src", "file.ts"],
+  });
+  assert.equal(parsed.branchView, "commits");
+  const output = html(
+    createElement(Branches, {
+      base,
+      section: "commits",
+      path: parsed.path,
+      branches: [{ name: "feature/new", hash: sha }],
+    }),
+  );
+  assert.match(output, /commits\?ref=feature%2Fnew&amp;path=src&amp;path=file.ts/);
+  for (const query of [
+    { branchView: "https://outside.invalid" },
+    { branchView: ["commits", "commits"] },
+  ])
+    assert.throws(() => parseView(["branches"], query));
+  assert.throws(() => parseView([], { branchView: "commits" }));
+});

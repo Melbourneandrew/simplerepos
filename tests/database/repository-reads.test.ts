@@ -476,6 +476,7 @@ test("warm public data cannot bypass private/nonowner, pending, deleted or misma
   try {
     const request = { owner: "alice", name: "public" };
     await run(f.service.browse(request, { kind: "commit", hash: a }));
+    await run(f.service.raw(request, a, ["README.md"]));
     await f.db.prepare("UPDATE repos SET visibility='private' WHERE id='public'").run();
     for (const viewerId of [undefined, "bob"]) {
       f.calls.length = 0;
@@ -483,6 +484,12 @@ test("warm public data cannot bypass private/nonowner, pending, deleted or misma
         await reason(f.service.browse({ ...request, viewerId }, { kind: "commit", hash: a })),
         "not_found",
       );
+      for (const operation of [
+        f.service.raw({ ...request, viewerId }, a, ["README.md"]),
+        f.service.commit({ ...request, viewerId }, a),
+        f.service.history({ ...request, viewerId }, a),
+      ])
+        assert.equal(await reason<unknown, { reason: string }>(operation), "not_found");
       assert.deepEqual(f.calls, []);
     }
     for (let i = 0; i < 2; i++) {
@@ -503,6 +510,15 @@ test("warm public data cannot bypass private/nonowner, pending, deleted or misma
       "unavailable",
     );
     f.missingProvider(false);
+    await f.db
+      .prepare(
+        "INSERT INTO repository_initializations(repo_id,operation_id,candidates,status,started_at) VALUES('public','cache-uncertain','[]','uncertain',0)",
+      )
+      .run();
+    f.calls.length = 0;
+    assert.equal(await reason(f.service.raw(request, a, ["README.md"])), "initializing");
+    assert.deepEqual(f.calls, []);
+    await f.db.prepare("DELETE FROM repository_initializations WHERE repo_id='public'").run();
     await f.db.prepare("UPDATE repos SET status='creating' WHERE id='public'").run();
     f.calls.length = 0;
     assert.equal(await reason(f.service.browse(request, { kind: "commit", hash: a })), "not_found");
@@ -698,6 +714,30 @@ test("failed publication and low-budget optional README do not fail healthy list
       1,
       "timed-out publication admitted nothing",
     );
+  } finally {
+    await f.dispose();
+  }
+});
+
+test("cache storage failure degrades to native reads without failing responses", async () => {
+  const f = await fixture(
+    new PublicObjectCache(undefined, () => {
+      throw Error("cache storage unavailable");
+    }),
+  );
+  try {
+    for (let i = 0; i < 2; i++) {
+      f.calls.length = 0;
+      assert.equal(
+        (
+          await run(
+            f.service.browse({ owner: "alice", name: "public" }, { kind: "commit", hash: a }),
+          )
+        ).kind,
+        "content",
+      );
+      assert.equal(objectCalls(f.calls).length, 3);
+    }
   } finally {
     await f.dispose();
   }
