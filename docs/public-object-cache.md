@@ -95,3 +95,35 @@ differ from a single coordinator operation.
 
 Deployment remains an operator action. Preserve both-domain release configuration in
 [release handoff](release-handoff.md); do not deploy the base empty `routes` directly.
+
+### Built-Worker HTTP and UI check
+
+After `npm run build:worker`, run:
+
+```sh
+npx tsx tests/http/check-object-cache.ts
+```
+
+This self-contained check creates a temporary local D1 database and loopback HTTPS
+Worker using `tests/http/fixtures/object-cache-worker.ts`, seeds only disposable
+accounts/sessions, and removes its process/state in `finally`. Native calls are
+counted independently in local test-only tables; refs and provider identity are
+changed through local SQLite, not HTTP control endpoints. Outbound provider traffic
+is denied except the synthetic scoped branch advertisement. Never deploy this fixture.
+
+The built-Worker run confirmed cold/warm root, nested file, raw, commit and history
+counts, no-store responses, new provider-incarnation isolation, fresh pushes/deletions,
+token-free ambiguous/never-pushed states, and public-to-private transitions. Warm root,
+file, raw and commit requests used only one `get` and one `info`; warm pinned history
+also used one native history log. Private owners performed native reads on each request;
+anonymous/non-owner private requests made zero provider calls. Explicit Branches used
+one token, advertisement and revoke attempt. Keyboard branch-picker navigation preserved
+history/path with JavaScript disabled at 994px and 320px. A narrowly scoped hash-wrapping
+rule keeps the full history revision visible without mobile horizontal overflow.
+
+The existing Clone matrix (994/390/320px, JS on/off and touch), spacing/breadcrumb
+matrices, crawler/robots/host and no-prefetch checks, and native strict-Origin form
+checks also passed locally. Unit/integration coverage includes native Git smart-HTTP
+and receive-pack regressions. These are local results, not hosted OTP or production
+allocation measurements; the independent read-only security review found no remaining
+security blockers after its fixes were applied.

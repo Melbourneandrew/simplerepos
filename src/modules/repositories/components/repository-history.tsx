@@ -103,7 +103,7 @@ export async function RepositoryHistory({
       </div>
       <h2>First-parent history</h2>
       <p className="muted">
-        50 commits per page · pinned at <code>{revision}</code>
+        50 commits per page · pinned at <code className="history-revision">{revision}</code>
       </p>
       <div className="bordered-list">
         {history.value.result.commits.map((commit) => (
