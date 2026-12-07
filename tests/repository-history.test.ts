@@ -86,10 +86,10 @@ test("pinned history page calls history directly and survives ref discovery fail
     return Effect.fail(new ArtifactError({ reason: "unavailable" }));
   };
   const output = renderToStaticMarkup(await RepositoryHistory(f.props));
-  assert.deepEqual(f.calls, ["history", "branches"]);
+  assert.deepEqual(f.calls, ["history"]);
   assert.match(output, /Healthy history/);
   assert.match(output, /First-parent history/);
-  assert.match(output, /Retry this view/);
+  assert.match(output, /Browse all branches/);
   assert.match(
     output,
     new RegExp(`commits\\?rev=${sha}&amp;cursor=older-cursor&amp;path=src&amp;path=file.ts`),
@@ -106,7 +106,7 @@ test("branch/default history pages resolve without content reads and retain the 
     assert.match(output, /https:\/\/firstparty.test\/alice\/repo.git/);
   }
 });
-test("missing default offers remaining branches without invoking history or substituting a revision", async () => {
+test("missing default offers on-demand branches without discovering or substituting a revision", async () => {
   const f = fixture();
   f.reads.resolve = () => {
     f.calls.push("resolve");
@@ -115,9 +115,9 @@ test("missing default offers remaining branches without invoking history or subs
   const output = renderToStaticMarkup(
     await RepositoryHistory({ ...f.props, selection: { kind: "default" } }),
   );
-  assert.deepEqual(f.calls, ["resolve", "branches"]);
+  assert.deepEqual(f.calls, ["resolve"]);
   assert.match(output, /established default branch is missing/);
-  assert.match(output, /commits\?ref=main&amp;path=src&amp;path=file.ts/);
+  assert.match(output, /branches\?path=src&amp;path=file.ts/);
   assert.doesNotMatch(output, /Healthy history|fresh start/);
 });
 test("uncertain initialization is retryable, while confirmed empty history offers first-push instructions", async () => {

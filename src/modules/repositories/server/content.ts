@@ -1,4 +1,6 @@
 import { Effect, Schema } from "effect";
+import { validRefName } from "../../git/protocol";
+import type { ObjectCacheScope } from "./object-cache";
 
 export class ContentError extends Schema.TaggedError<ContentError>()("ContentError", {
   reason: Schema.Literals([
@@ -14,7 +16,9 @@ export class ContentError extends Schema.TaggedError<ContentError>()("ContentErr
 }) {}
 
 /** Owns provider error classification, request deadline and shared call budget. */
-export type ReadCall = <A>(operation: () => Promise<A>) => Effect.Effect<A, ContentError>;
+export type ReadCall = (<A>(operation: () => Promise<A>) => Effect.Effect<A, ContentError>) & {
+  objects?: ObjectCacheScope;
+};
 export type ContentRepo = Pick<ArtifactsRepo, "readCommit" | "readTree" | "readBlob">;
 export type HistoryRepo = Pick<ArtifactsRepo, "readCommit" | "log">;
 export type ReadmeOutcome =
@@ -99,7 +103,7 @@ function jsonStringBytes(text: string): number {
   return size;
 }
 
-const validateCommit = Effect.fnUntraced(function* (input: ArtifactsCommitMetadata) {
+export const validateCommit = Effect.fnUntraced(function* (input: ArtifactsCommitMetadata) {
   // Guard counts/individual string lengths before schema copies or byte accounting.
   if (Array.isArray(input?.parents) && input.parents.length > METADATA_LIMIT / 43)
     return yield* oversized("commit_metadata_bytes", METADATA_LIMIT);
@@ -151,14 +155,24 @@ export const readCommitDetails = Effect.fnUntraced(function* (
   hash: string,
 ): Effect.fn.Return<ArtifactsCommitMetadata, ContentError> {
   yield* decodeHash(hash).pipe(Effect.mapError(unsupported));
-  const input = yield* call(() => repo.readCommit(hash));
+  const cached = call.objects?.json("commit", hash);
+  const input =
+    cached === undefined
+      ? yield* call(() => repo.readCommit(hash))
+      : (cached as ArtifactsCommitMetadata);
   if (input === null) return yield* new ContentError({ reason: "missing_commit" });
   const commit = yield* validateCommit(input);
   if (commit.hash !== hash) return yield* unsupported();
+  if (cached === undefined) call.objects?.putJson("commit", hash, commit);
   return commit;
 });
 const readTree = Effect.fnUntraced(function* (repo: ContentRepo, call: ReadCall, hash: string) {
-  const input = yield* call(() => repo.readTree(hash));
+  yield* decodeHash(hash).pipe(Effect.mapError(unsupported));
+  const cached = call.objects?.json("tree", hash);
+  const input =
+    cached === undefined
+      ? yield* call(() => repo.readTree(hash))
+      : (cached as ArtifactsTreeEntry[]);
   if (input === null) return yield* new ContentError({ reason: "missing_path" });
   if (Array.isArray(input) && input.length > 1000)
     return yield* oversized("directory_entries", 1000);
@@ -178,6 +192,7 @@ const readTree = Effect.fnUntraced(function* (repo: ContentRepo, call: ReadCall,
       return yield* oversized("path_bytes", 2048);
     names.add(entry.name);
   }
+  if (cached === undefined) call.objects?.putJson("tree", hash, entries);
   return entries.map((entry) => ({ ...entry }));
 });
 const locate = Effect.fnUntraced(function* (
@@ -210,7 +225,9 @@ const readBlob = Effect.fnUntraced(function* (
   hash: string,
   maximum: number,
 ) {
-  const blob = yield* call(() => repo.readBlob(hash));
+  yield* decodeHash(hash).pipe(Effect.mapError(unsupported));
+  const cached = call.objects?.blob(hash, maximum);
+  const blob = cached ?? (yield* call(() => repo.readBlob(hash)));
   if (blob === null) return yield* new ContentError({ reason: "missing_path" });
   if (!(blob instanceof Blob) || !Number.isSafeInteger(blob.size) || blob.size < 0)
     return yield* unsupported();
@@ -230,6 +247,8 @@ const readText = Effect.fnUntraced(function* (repo: ContentRepo, call: ReadCall,
     catch: unsupported,
   });
   if (text.includes("\0")) return yield* unsupported();
+  if (call.objects?.blob(hash, INLINE_LIMIT) === undefined)
+    call.objects?.putBlob(hash, INLINE_LIMIT, blob);
   return text;
 });
 
@@ -307,7 +326,10 @@ export const readRaw = Effect.fnUntraced(function* (
 ): Effect.fn.Return<RawResult, ContentError> {
   const { entry } = yield* locate(repo, call, commitHash, path);
   if (entry.type !== "blob" && entry.type !== "exec") return yield* unsupported();
-  return { blob: yield* readBlob(repo, call, entry.hash, RAW_LIMIT), name: entry.name };
+  const blob = yield* readBlob(repo, call, entry.hash, RAW_LIMIT);
+  if (call.objects?.blob(entry.hash, RAW_LIMIT) === undefined)
+    call.objects?.putBlob(entry.hash, RAW_LIMIT, blob);
+  return { blob, name: entry.name };
 });
 
 function sameCommit(a: ArtifactsCommitMetadata, b: ArtifactsCommitMetadata): boolean {
@@ -357,4 +379,21 @@ export const readHistory = Effect.fnUntraced(function* (
   if (commits.length > 0 && commits.length < 51 && commits.at(-1)?.parents.length !== 0)
     return yield* unsupported();
   return { commits: commits.slice(0, 50), hasMore: commits.length === 51 };
+});
+
+/** Native binding resolves an exact branch freshly, without a transport token. */
+export const resolveBranchCommit = Effect.fnUntraced(function* (
+  repo: Pick<ArtifactsRepo, "log">,
+  call: ReadCall,
+  branch: string,
+) {
+  const ref = `refs/heads/${branch}`;
+  if (!validRefName(ref) || new TextEncoder().encode(ref).byteLength > 65516) return undefined;
+  const input = yield* call(() => repo.log({ ref, limit: 1 }));
+  if (!Array.isArray(input) || input.length > 1) return yield* unsupported();
+  if (!input.length) return undefined;
+  const commit = yield* validateCommit(input[0]);
+  if (call.objects?.json("commit", commit.hash) === undefined)
+    call.objects?.putJson("commit", commit.hash, commit);
+  return commit.hash;
 });

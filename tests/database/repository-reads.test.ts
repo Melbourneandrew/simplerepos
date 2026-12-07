@@ -84,7 +84,13 @@ async function fixture() {
       calls.push(`blob:${hash}`);
       return new Blob(["contents"]);
     },
-    log: async () => [commit],
+    log: async (options?: { ref?: string; limit?: number }) => {
+      calls.push(`log:${options?.ref}:${options?.limit}`);
+      const hash = options?.ref?.startsWith("refs/heads/")
+        ? refs.find((ref) => `refs/heads/${ref.name}` === options.ref)?.hash
+        : options?.ref;
+      return hash === a ? [commit] : hash === b ? [{ ...commit, hash: b }] : [];
+    },
     [Symbol.dispose]: () => {
       calls.push("dispose");
     },
@@ -119,6 +125,7 @@ async function fixture() {
   };
   const service = makeRepositoryReads(metadata, artifacts, configuration, {
     fetcher,
+    cache: false,
     budget: () => new ArtifactBudget(milliseconds, limit),
   });
   return {
@@ -174,7 +181,7 @@ test("branch selection resolves once; all content/raw/commit reads stay pinned a
     assert.equal(result.kind, "content");
     if (result.kind !== "content") throw new Error("expected content");
     assert.equal(result.revision, a);
-    assert.equal(f.calls.filter((c) => c === "refs").length, 1);
+    assert.equal(f.calls.filter((c) => c === "refs").length, 0);
     assert.ok(f.calls.includes(`tree:${tree}`));
     assert.equal("artifactName" in result.repository, false);
     assert.equal("requestKey" in result.repository, false);
@@ -185,7 +192,7 @@ test("branch selection resolves once; all content/raw/commit reads stay pinned a
     const detail = await run(f.service.commit(request, result.revision));
     assert.equal(detail.result.hash, a);
     assert.equal(detail.result.message, "Full message\n\nDetails");
-    assert.equal(f.calls.filter((c) => c === "refs").length, 1);
+    assert.equal(f.calls.filter((c) => c === "refs").length, 0);
   } finally {
     await f.dispose();
   }
@@ -321,7 +328,7 @@ test("lightweight resolution verifies branch/default commits without reading an 
       assert.equal(snapshot.selectedBranch, "main");
       assert.equal(snapshot.repository.name, "public");
       assert.equal("artifactName" in snapshot.repository, false);
-      assert.equal(f.calls.filter((c) => c === "refs").length, 1);
+      assert.equal(f.calls.filter((c) => c === "refs").length, 0);
       assert.ok(f.calls.includes(`commit:${a}`));
       assert.equal(
         (await run(f.service.history(request, snapshot.revision))).result.commits.length,

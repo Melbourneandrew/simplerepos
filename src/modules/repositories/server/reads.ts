@@ -17,6 +17,7 @@ import {
   ArtifactError,
   type ArtifactRemote,
   discoverBranches,
+  verifiedRemote,
   withArtifact,
 } from "./artifacts";
 import {
@@ -26,7 +27,10 @@ import {
   readContent,
   readHistory,
   readRaw,
+  resolveBranchCommit,
 } from "./content";
+
+import { type PublicObjectCache, publicObjects } from "./object-cache";
 
 const Selection = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("default") }),
@@ -82,7 +86,11 @@ export function makeRepositoryReads(
   metadata: ReturnType<typeof makeRepositoryMetadata>,
   artifacts: Pick<Artifacts, "get">,
   configuration: ArtifactConfiguration,
-  options: { fetcher?: typeof fetch; budget?: () => ArtifactBudget } = {},
+  options: {
+    fetcher?: typeof fetch;
+    budget?: () => ArtifactBudget;
+    cache?: PublicObjectCache | false;
+  } = {},
 ) {
   const freshBudget = () => options.budget?.() ?? new ArtifactBudget();
   const timed = <A, E>(effect: Effect.Effect<A, E>, budget: ArtifactBudget) =>
@@ -114,6 +122,7 @@ export function makeRepositoryReads(
       remote: ArtifactRemote,
       budget: ArtifactBudget,
       call: ReadCall,
+      info: ArtifactsRepoInfo,
     ) => Effect.Effect<A, E>,
   ) {
     const call: ReadCall = (operation) =>
@@ -123,7 +132,61 @@ export function makeRepositoryReads(
       configuration,
       repository.artifactName,
       budget,
-      (repo, remote) => use(repo, remote, budget, call),
+      (repo, remote, info) =>
+        Effect.gen(function* () {
+          let staged: ReturnType<PublicObjectCache["scope"]> | undefined;
+          // No cache lookup until fresh D1 authorization and exact live mapping succeed.
+          if (repository.visibility === "public" && options.cache !== false) {
+            try {
+              staged = (options.cache ?? publicObjects).scope([
+                configuration.accountId,
+                configuration.namespace,
+                repository.ownerId,
+                repository.id,
+                repository.artifactName,
+                info.id,
+                remote,
+              ]);
+              call.objects = staged;
+            } catch {
+              /* cache failure falls through to native reads */
+            }
+          }
+          const result = yield* use(repo, remote, budget, call, info);
+          if (staged?.pending() && budget.remaining > 100) {
+            // Do not publish candidates if visibility/mapping changed during native IO.
+            const eligible = yield* Effect.gen(function* () {
+              const current = yield* timed(
+                metadata.findAuthorized(repository.owner, repository.name),
+                budget,
+              );
+              if (
+                current?.visibility !== "public" ||
+                current.id !== repository.id ||
+                current.ownerId !== repository.ownerId ||
+                current.artifactName !== repository.artifactName
+              )
+                return false;
+              const initialization = yield* timed(metadata.initialization(current.id), budget);
+              if (initialization && initialization.status !== "complete") return false;
+              const fresh = yield* budget.call(() => repo.info());
+              return yield* Effect.try({
+                try: () =>
+                  fresh.id === info.id &&
+                  verifiedRemote(configuration, repository.artifactName, fresh) === remote,
+                catch: () => new ArtifactError({ reason: "mapping" }),
+              });
+            }).pipe(
+              Effect.catch(() => Effect.succeed(false)),
+              Effect.timeoutOrElse({
+                duration: Math.min(1000, budget.remaining / 2),
+                orElse: () => Effect.succeed(false),
+              }),
+            );
+            if (eligible) staged.publish();
+          }
+          return result;
+        }),
     ).pipe(
       Effect.mapError((error) => (error instanceof ArtifactError ? unavailable(error) : error)),
     );
@@ -170,12 +233,16 @@ export function makeRepositoryReads(
       Effect.mapError(() => new RepositoryError({ reason: "request" })),
     );
     let revision = selected.kind === "commit" ? selected.hash : undefined;
-    return yield* scoped(repository, budget, (repo, remote, budget, call) =>
+    return yield* scoped(repository, budget, (repo, remote, budget, call, info) =>
       Effect.gen(function* () {
-        const branches = yield* discoverBranches(repo, remote, budget, options.fetcher);
+        let branches: { name: string; hash: string }[] = [];
         if (selected.kind !== "commit") {
           const branch = selected.kind === "branch" ? selected.name : repository.defaultBranch;
           if (branch === null) {
+            // A never-pushed repo is provably empty. Legacy/ambiguous metadata
+            // still requires one bounded discovery to avoid claiming false emptiness.
+            if (info.lastPushAt !== null)
+              branches = yield* discoverBranches(repo, remote, budget, options.fetcher);
             if (branches.length > 0) return yield* new RepositoryError({ reason: "initializing" });
             return yield* use(repo, call, {
               kind: "empty",
@@ -183,7 +250,8 @@ export function makeRepositoryReads(
               branches,
             });
           }
-          revision = branches.find((ref) => ref.name === branch)?.hash;
+          revision = yield* resolveBranchCommit(repo, call, branch);
+          if (revision) branches = [{ name: branch, hash: revision }];
           if (!revision)
             return yield* new RepositoryError({
               reason: selected.kind === "default" ? "default_missing" : "revision_missing",

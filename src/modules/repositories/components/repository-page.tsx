@@ -161,11 +161,6 @@ export async function RepositoryPage({ params, searchParams }: Props) {
   const result = await readOutcome(reads.browse(request, selection, path));
   if (!result.ok) {
     const pinned = result.error.revision;
-    const branches = ["default_missing", "revision_missing", "missing_path"].includes(
-      result.error.reason,
-    )
-      ? await readOutcome(reads.branches(request))
-      : undefined;
     const body = (
       <>
         <Notice
@@ -179,31 +174,15 @@ export async function RepositoryPage({ params, searchParams }: Props) {
             { branch: selection.kind === "branch" ? selection.name : undefined },
           )}
         />
-        {branches?.ok ? (
-          <Branches branches={branches.value.branches} base={base} section={section} path={path} />
-        ) : null}
+        <Link prefetch={false} href={browserUrl(base, "branches", path, pinned)}>
+          Browse branches
+        </Link>
         {pinned && ["oversized", "unsupported"].includes(result.error.reason) && path.length ? (
           <a href={rawUrl(base, pinned, path)}>Try Raw (10 MiB limit; otherwise use Git)</a>
         ) : null}
       </>
     );
-    return (
-      <Shell>
-        {branches?.ok ? (
-          <Frame
-            repository={branches.value.repository}
-            base={base}
-            revision={pinned}
-            path={path}
-            section={section}
-          >
-            {body}
-          </Frame>
-        ) : (
-          body
-        )}
-      </Shell>
-    );
+    return <Shell>{body}</Shell>;
   }
   const data = result.value;
   const remote = `${canonicalOrigin.replace(/\/$/, "")}${base}.git`;
@@ -280,6 +259,9 @@ export async function RepositoryPage({ params, searchParams }: Props) {
                   {branch.name}
                 </Link>
               ))}
+              <Link prefetch={false} href={browserUrl(base, "branches", path, revision)}>
+                Browse all branches
+              </Link>
             </div>
           </details>
           <Link
@@ -287,7 +269,7 @@ export async function RepositoryPage({ params, searchParams }: Props) {
             className="branch-count"
             href={browserUrl(base, "branches", path, revision)}
           >
-            {data.branches.length} branches
+            Branches
           </Link>
           <Clone remote={remote} visibility={data.repository.visibility} />
         </div>
