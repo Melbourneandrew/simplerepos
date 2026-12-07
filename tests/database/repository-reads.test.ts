@@ -369,6 +369,11 @@ test("lightweight resolution verifies branch/default commits without reading an 
         1,
       );
       assert.equal(
+        f.calls.filter((c) => c === "refs").length,
+        1,
+        "pinned history adds no discovery",
+      );
+      assert.equal(
         f.calls.some((c) => /^(tree|blob):/.test(c)),
         false,
       );

@@ -4,7 +4,7 @@ Release date: pending operator verification and deployment.
 
 ## Fixes
 
-* Repository browser: Fixed a compatibility issue that incorrectly reported an existing default branch as missing. Default and named-branch views now select the exact branch, including names that collide with a tag or commit hash. A provider failure remains a retryable failure rather than being reported as a deleted branch.
+* Repository browser: Fixed a compatibility issue that incorrectly reported an existing default branch as missing. Default and named-branch views now select the exact branch, including names that collide with a tag or commit hash. A provider failure is not reported as a deleted branch.
 * Pinned browsing: Commit-pinned code, files, downloads and history retain token-free reads and bounded public-only object reuse. Private repositories retain fresh authorization and bypass the shared object cache.
 
 ## Operator evidence and scope

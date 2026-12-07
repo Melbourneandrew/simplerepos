@@ -252,7 +252,7 @@ export function makeRepositoryReads(
           }
           const ref = `refs/heads/${branch}`;
           if (validRefName(ref) && new TextEncoder().encode(ref).byteLength <= 65516) {
-            // Native log accepts short branches, tags and hashes, not exact full refs.
+            // Native log accepts branches, tags and hashes without an exact-ref guarantee.
             // Its result cannot prove this branch exists (or distinguish a same-name
             // tag/hash). Resolve only through a complete, validated advertisement.
             // Discovery failures propagate; only confirmed absence means missing.
