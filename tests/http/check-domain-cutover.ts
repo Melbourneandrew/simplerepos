@@ -251,7 +251,7 @@ INSERT INTO tokens(id,user_id,name,token_hash,expires_at,revoked_at) VALUES('${o
     "the initial legacy request must actually carry its host-only session cookie",
   );
   assert.equal(page.url(), `${PRODUCTION_ORIGIN}/login`);
-  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign In", exact: true })).toBeVisible();
   assert.equal(
     (await context.cookies(PRODUCTION_ORIGIN)).some((c) => c.name === "__Host-sr-session"),
     false,

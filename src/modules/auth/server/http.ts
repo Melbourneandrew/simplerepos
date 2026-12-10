@@ -70,9 +70,12 @@ export async function handleAuth(
   const url = new URL(request.url);
   if (url.origin !== configuration.canonicalOrigin)
     return new Response("Unavailable origin", { status: 421, headers: headers() });
-  const action = url.pathname.match(/^\/auth\/(start|callback|complete|logout)$/)?.[1];
+  const action = url.pathname.match(
+    /^\/auth\/(start|callback|google-start|google-callback|complete|logout)$/,
+  )?.[1];
   if (!action) return new Response("Not found", { status: 404, headers: headers() });
-  const method = action === "callback" ? "GET" : "POST";
+  const google = action === "google-start" || action === "google-callback";
+  const method = action === "callback" || action === "google-callback" ? "GET" : "POST";
   if (request.method !== method) {
     const h = headers();
     h.set("Allow", method);
@@ -92,16 +95,17 @@ export async function handleAuth(
       }),
       catch: () => new AuthError({ reason: "request" }),
     });
-    if (action === "start") return yield* flow.start();
+    if (action === "start" || action === "google-start") return yield* flow.start(google);
     if (action === "logout")
       return yield* flow.logout(cookies.session, cookies.proof, cookies.intent);
-    if (action === "callback") {
+    if (method === "GET") {
       if (url.searchParams.getAll("state").length !== 1)
         return yield* new AuthError({ reason: "intent" });
       return yield* flow.callback(
         url.searchParams.get("state"),
         cookies.intent,
         request.headers.get("cf-access-jwt-assertion") ?? "",
+        google,
       );
     }
     const username = yield* Effect.tryPromise({

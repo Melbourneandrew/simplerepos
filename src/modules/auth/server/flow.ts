@@ -50,23 +50,29 @@ export function makeAuthFlow(
   });
   return {
     proof,
-    start: Effect.fn("AuthFlow.start")(function* () {
+    start: Effect.fn("AuthFlow.start")(function* (google = false) {
       const value = yield* secret;
-      yield* exchange.createIntent(yield* digest(value), clock() + AUTH_EXCHANGE_LIFETIME, clock());
+      const intent = google ? `google.${value}` : value;
+      yield* exchange.createIntent(
+        yield* digest(intent),
+        clock() + AUTH_EXCHANGE_LIFETIME,
+        clock(),
+      );
       return {
-        location: `/auth/callback?state=${value}`,
-        cookies: [cookie(AUTH_COOKIES.intent, value, AUTH_EXCHANGE_LIFETIME)],
+        location: `/auth/${google ? "google-callback" : "callback"}?state=${value}`,
+        cookies: [cookie(AUTH_COOKIES.intent, intent, AUTH_EXCHANGE_LIFETIME)],
       };
     }),
     callback: Effect.fn("AuthFlow.callback")(function* (
       state: unknown,
       intent: unknown,
       assertion: string,
+      google = false,
     ) {
       const value = yield* token(state);
-      const cookieValue = yield* token(intent);
-      if (value !== cookieValue) return yield* new AuthError({ reason: "intent" });
-      const tokenHash = yield* digest(value);
+      const expected = google ? `google.${value}` : value;
+      if (intent !== expected) return yield* new AuthError({ reason: "intent" });
+      const tokenHash = yield* digest(expected);
       if (!(yield* exchange.hasIntent(tokenHash, clock())))
         return yield* new AuthError({ reason: "intent" });
       const identity = yield* verify(assertion);
@@ -130,7 +136,7 @@ export function makeAuthFlow(
         yield* persistence.revokeSession(yield* digest(session), clock());
       if (proofToken && Schema.is(OpaqueToken)(proofToken))
         yield* exchange.removeProof(yield* digest(proofToken));
-      if (intent && Schema.is(OpaqueToken)(intent))
+      if (intent && Schema.is(OpaqueToken)(intent.replace(/^google[.]/, "")))
         yield* exchange.takeIntent(yield* digest(intent), clock());
       return {
         location: "/login",
