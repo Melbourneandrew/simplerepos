@@ -459,7 +459,7 @@ try {
   }
   await expect(page.getByRole("button", { name: "Revoke", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign In", exact: true })).toBeVisible();
   await context.close();
   console.log(`PASS empty/issue/one-time reveal/refresh/revoke/sign-out. Evidence: ${evidence}`);
 } finally {

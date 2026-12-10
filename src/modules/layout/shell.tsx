@@ -46,7 +46,7 @@ export async function Shell({
             href={identity.user ? "/account" : "/login"}
             aria-current={active === (identity.user ? "account" : "login") ? "page" : undefined}
           >
-            {identity.user ? "Account" : "Sign in"}
+            {identity.user ? "Account" : "Sign In"}
           </Link>
         </nav>
       </header>

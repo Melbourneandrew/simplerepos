@@ -1,6 +1,6 @@
 /** Read-only local Worker UX regression. Build Worker, migrate an empty disposable
  * local DB, start HTTPS Wrangler on 8791, then: npx tsx tests/http/check-live-ux.ts
- * Optional arguments: local port, email|chooser (default email). Screenshots go to /tmp/simplerepos-ux-*.
+ * Optional arguments: local port. Screenshots go to /tmp/simplerepos-ux-*.
  * No identities, repositories, login intents, or production requests are created.
  */
 import assert from "node:assert/strict";
@@ -8,9 +8,7 @@ import { mkdtemp } from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
 
 const port = Number(process.argv[2] ?? 8791);
-const mode = process.argv[3] ?? "email";
-if (!["email", "chooser"].includes(mode)) throw Error("Expected email or chooser mode");
-const signInLabel = mode === "chooser" ? "Continue with email or Google" : "Continue with email";
+const signInLabel = "Continue with Cloudflare Access";
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error("Invalid local port");
 const host = "simplrepos.com",
   origin = `https://${host}`;
@@ -23,6 +21,7 @@ const browser = await chromium.launch({
 });
 try {
   for (const viewport of [
+    { width: 675, height: 849 },
     { width: 994, height: 954 },
     { width: 390, height: 844 },
     { width: 320, height: 640 },
@@ -47,8 +46,8 @@ try {
       ["/?scope=mine", "Your Repositories"],
       ["/?scope=mine&q=needle&cursor=invalid", "Your Repositories"],
       ["/about", "About"],
-      ["/login", "Sign in"],
-      ["/login?error=expired", "Sign in"],
+      ["/login", "Sign In"],
+      ["/login?error=expired", "Sign In"],
       ["/missing-owner", null],
       ["/missing-owner/missing-repo", null],
     ];
@@ -61,8 +60,10 @@ try {
       if (active) {
         await expect(selected).toHaveText(active);
         assert.equal(
-          await selected.evaluate((e) => getComputedStyle(e).textDecorationLine),
-          "underline",
+          await selected.evaluate((e) => e.getBoundingClientRect().bottom),
+          await page
+            .locator("header.compact-header")
+            .evaluate((e) => e.getBoundingClientRect().bottom),
         );
         // Keyboard focus has an independent outline; it is not the active underline.
         await page.keyboard.press("Tab");
@@ -155,18 +156,18 @@ try {
           Math.abs(panel.y + panel.height / 2 - main.y - main.height / 2) <= 1,
           "panel vertically centered in content",
         );
-        assert.ok(Math.abs(box.width - (panel.width - 50)) <= 1, "full-width provider button");
+        assert.ok(Math.abs(box.width - panel.width) <= 1, "full-width provider button");
         assert.ok(box.height >= 44);
-        await expect(page.locator(".signin-providers form")).toHaveCount(1);
-        await expect(page.locator(".signin-providers form")).toHaveAttribute(
-          "action",
-          "/auth/start",
-        );
-        await expect(page.locator(".signin-providers form")).toHaveAttribute("method", "post");
+        await expect(page.locator(".signin-providers form")).toHaveCount(2);
+        for (const [action, label] of [
+          ["/auth/start", signInLabel],
+          ["/auth/google-start", "Sign in with Google"],
+        ]) {
+          const form = page.locator(`form[action="${action}"]`);
+          await expect(form).toHaveAttribute("method", "post");
+          await expect(form.getByRole("button", { name: label, exact: true })).toBeVisible();
+        }
         assert.equal(response.headers()["referrer-policy"], "same-origin");
-        await expect(
-          page.getByText("Choose email or Google on Cloudflare Access.", { exact: true }),
-        ).toHaveCount(mode === "chooser" ? 1 : 0);
         await expect(page.locator('.signin-providers input[name="provider"]')).toHaveCount(0);
       }
       if (["/", "/?scope=mine", "/login", "/login?error=expired", "/about"].includes(path)) {

@@ -96,13 +96,13 @@ try {
   const denied = page.waitForResponse(
     (r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/auth/start",
   );
-  await page.getByRole("button", { name: "Continue with email" }).click();
+  await page.getByRole("button", { name: "Continue with Cloudflare Access" }).click();
   const blocked = await denied;
   assert.equal(blocked.status(), 403);
   assert.equal((await blocked.request().allHeaders()).origin, "null");
   await context.unroute(`${origin}/login`);
   await open("/login");
-  const login = await submit(page, "Continue with email", "/auth/start", 303);
+  const login = await submit(page, "Continue with Cloudflare Access", "/auth/start", 303);
   assert.match(login.headers().location, /^\/auth\/callback\?state=[a-f0-9]{64}$/);
   assert.equal(login.headers()["referrer-policy"], "no-referrer");
   assert.ok(
@@ -149,7 +149,7 @@ try {
   await open("/account");
   await submit(page, "Sign out", "/auth/logout", 303);
   assert.ok(!(await context.cookies()).some((c) => c.name === "__Host-sr-session"));
-  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign In", exact: true })).toBeVisible();
 
   // Raw negative probes complement native clicks; no Origin is supplied to positive tests.
   for (const action of ["start", "complete", "logout"]) {

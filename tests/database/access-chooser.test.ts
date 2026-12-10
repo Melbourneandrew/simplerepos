@@ -8,7 +8,6 @@ import { makeExchangeStore } from "../../src/modules/auth/server/exchange-store"
 import { makeAuthFlow } from "../../src/modules/auth/server/flow";
 import { handleAuth } from "../../src/modules/auth/server/http";
 import { verifyAccess } from "../../src/modules/auth/server/security";
-import { signInPresentation } from "../../src/modules/auth/sign-in-presentation";
 import { makePersistence } from "../../src/modules/database/persistence";
 import { makeRepositoryMetadata } from "../../src/modules/database/repository-metadata";
 import { makeGitCredentials } from "../../src/modules/git/credentials";
@@ -41,22 +40,32 @@ for (const order of [
       const persistence = makePersistence(local.db);
       const metadata = makeRepositoryMetadata(local.db);
       const credentials = makeGitCredentials(persistence);
-      const flow = makeAuthFlow(persistence, makeExchangeStore(local.db), (assertion) =>
-        Effect.tryPromise({
-          try: () => verifyAccess(assertion, config, { keys }),
-          catch: (e) => (e instanceof AuthError ? e : new AuthError({ reason: "unavailable" })),
-        }),
-      );
+      const makeFlow = (audience: string) =>
+        makeAuthFlow(persistence, makeExchangeStore(local.db), (assertion) =>
+          Effect.tryPromise({
+            try: () => verifyAccess(assertion, { ...config, audience }, { keys }),
+            catch: (e) => (e instanceof AuthError ? e : new AuthError({ reason: "unavailable" })),
+          }),
+        );
+      const flow = makeFlow(config.audience);
+      const googleAudience = "b".repeat(64);
+      const googleFlow = makeFlow(googleAudience);
       const login = async (
         method: string,
         sub = "stable-subject",
         email = "same@example.invalid",
       ) => {
-        const start = await run(flow.start());
+        const google = method === "google";
+        const active = google ? googleFlow : flow;
+        const other = google ? flow : googleFlow;
+        const start = await run(active.start(google));
+        const url = new URL(start.location, config.canonicalOrigin);
+        assert.equal(url.pathname, google ? "/auth/google-callback" : "/auth/callback");
+        const state = url.searchParams.get("state");
         const intent = start.cookies[0].value;
         const assertion = await new SignJWT({
           iss: `https://${config.teamDomain}`,
-          aud: config.audience,
+          aud: google ? googleAudience : config.audience,
           type: "app",
           sub,
           email,
@@ -66,8 +75,16 @@ for (const order of [
         })
           .setProtectedHeader({ alg: "RS256", kid: "test" })
           .sign(privateKey);
-        const result = await run(flow.callback(intent, intent, assertion));
-        await assert.rejects(run(flow.callback(intent, intent, assertion)), { reason: "intent" });
+        await assert.rejects(run(flow.callback(state, intent, assertion, !google)), {
+          reason: "intent",
+        });
+        await assert.rejects(run(other.callback(state, intent, assertion, google)), {
+          reason: "assertion",
+        });
+        const result = await run(active.callback(state, intent, assertion, google));
+        await assert.rejects(run(active.callback(state, intent, assertion, google)), {
+          reason: "intent",
+        });
         return result;
       };
       const first = await login(order[0]);
@@ -120,8 +137,6 @@ for (const order of [
         account.id,
       );
       // Rollback is presentation/configuration only; it cannot rewrite identity or assets.
-      assert.match(signInPresentation("true").label, /Google/);
-      assert.doesNotMatch(signInPresentation("false").label, /Google/);
       const emailLogin = await login("otp");
       assert.equal(
         (await run(flow.viewer(cookieValue(emailLogin, AUTH_COOKIES.session))))?.id,

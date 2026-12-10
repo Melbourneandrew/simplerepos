@@ -1199,11 +1199,10 @@ footer > a:last-child:not(:first-child) {
 .compact-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: 18px;
   border-bottom: 1px solid var(--border);
   margin-bottom: 28px;
-  padding-bottom: 14px;
 }
 .compact-header .wordmark {
   font-size: 22px;
@@ -1212,8 +1211,8 @@ footer > a:last-child:not(:first-child) {
 }
 .compact-header .topnav {
   display: flex;
-  flex: 1;
-  flex-wrap: wrap;
+  flex: 1 0 auto;
+  flex-wrap: nowrap;
   justify-content: flex-end;
   gap: 18px;
   margin: 0;
@@ -1370,20 +1369,27 @@ textarea {
   .compact-header .topnav {
     flex-basis: 100%;
     justify-content: flex-start;
-    gap: 14px;
+    gap: clamp(7px, 3vw, 14px);
+    font-size: clamp(11px, 3.45vw, 14px);
   }
   .directory-toolbar form {
     flex-basis: 100%;
   }
 }
 
-/* Directory scope is explicit in SSR markup, independent of query/cursor state. */
+.compact-header .topnav a {
+  padding-bottom: 13px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.compact-header .topnav a:hover {
+  border-color: var(--muted-foreground);
+}
 .compact-header .topnav a[aria-current="page"] {
   color: var(--foreground);
-  text-decoration: underline;
-  text-decoration-color: var(--muted-foreground);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 6px;
+  border-color: currentColor;
 }
 .directory-page .compact-header,
 .page:has(> main > .repo-heading) > .compact-header {
@@ -1405,11 +1411,20 @@ textarea {
 }
 .signin-panel {
   width: 100%;
-  max-width: 380px;
-  padding: 24px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--card);
+  max-width: 334px;
+  text-align: center;
+}
+.signin-panel .field-note {
+  margin-top: 14px;
+  font-size: 13px;
+}
+.signin-providers .google-button {
+  background: #fff;
+  color: #1f1f1f;
+}
+.signin-providers button:hover {
+  border-color: var(--muted-foreground);
+  filter: brightness(0.94);
 }
 .signin-panel h1 {
   text-align: center;
@@ -1426,6 +1441,9 @@ textarea {
   gap: 12px;
 }
 .signin-providers .live-button {
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 500;
   width: 100%;
   min-height: 44px;
   white-space: normal;

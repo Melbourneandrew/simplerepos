@@ -31,7 +31,7 @@
     }
   ],
   "vars": {
-    "ACCESS_GOOGLE_CHOOSER_VERIFIED": "false",
+    "ACCESS_GOOGLE_AUD": "3c1da314245eb995f8ca2ba0ba1db48b366e5faad831ddd06ad3ecda73d62dca",
     "CANONICAL_ORIGIN": "https://simplrepos.com",
     "ACCESS_TEAM_DOMAIN": "black-meadow-61da.cloudflareaccess.com",
     "ACCESS_AUD": "df2d7f0bd8d9658fd7e82bcd602b567afeb0a79df4127f9e28f2b7964ba21c51",

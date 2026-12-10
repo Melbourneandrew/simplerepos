@@ -1,18 +1,21 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { signInPresentation } from "../src/modules/auth/sign-in-presentation";
+import { authAudience } from "../src/modules/auth/sign-in-presentation";
 
-test("Google chooser is advertised only for the exact operator attestation", () => {
-  for (const value of [undefined, null, false, true, "false", "TRUE", " true", "1", 1, {}, ""]) {
-    assert.deepEqual(signInPresentation(value), { label: "Continue with email", hint: undefined });
+const primary = "a".repeat(64);
+const google = "b".repeat(64);
+test("each Access app is restricted to its own callback", () => {
+  const env = { ACCESS_AUD: primary, ACCESS_GOOGLE_AUD: google };
+  for (const action of ["start", "callback"]) {
+    assert.equal(authAudience(`/auth/${action}`, env), primary);
+    assert.equal(authAudience(`/auth/google-${action}`, env), google);
   }
-  assert.deepEqual(signInPresentation("true"), {
-    label: "Continue with email or Google",
-    hint: "Choose email or Google on Cloudflare Access.",
-  });
 });
-test("presentation rollback restores email-only copy without sticky state", () => {
-  assert.match(signInPresentation("true").label, /Google/);
-  assert.doesNotMatch(signInPresentation("false").label, /Google/);
-  assert.equal(signInPresentation(undefined).hint, undefined);
+test("missing, malformed or shared Google audience disables only the shortcut", () => {
+  for (const value of [undefined, "", primary, "true", "f".repeat(63), "g".repeat(64)]) {
+    const env = { ACCESS_AUD: primary, ACCESS_GOOGLE_AUD: value };
+    assert.equal(authAudience("/auth/google-start", env), undefined);
+    assert.equal(authAudience("/auth/google-callback", env), undefined);
+    assert.equal(authAudience("/auth/callback", env), primary);
+  }
 });
