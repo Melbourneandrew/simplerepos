@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Simple Repos</title>
+  <rect width="32" height="32" rx="7" fill="#101112"/>
+  <g fill="none" stroke="#e6e6e3" stroke-width="3" stroke-linecap="round">
+    <path d="M10 6v12m0 0c0-4.4 3.6-8 8-8"/>
+    <circle cx="10" cy="22" r="4"/>
+    <circle cx="22" cy="10" r="4"/>
+  </g>
+</svg>
