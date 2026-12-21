@@ -329,6 +329,10 @@ h1 {
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
 }
+.repo-tabs > a:hover {
+  text-decoration: none;
+  border-color: var(--muted-foreground);
+}
 .repo-tabs > a.selected {
   color: #e5e6e3;
   border-color: #dedfda;
@@ -1205,6 +1209,10 @@ footer > a:last-child:not(:first-child) {
   margin-bottom: 28px;
 }
 .compact-header .wordmark {
+  align-self: stretch;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  text-decoration: none;
   font-size: 22px;
   letter-spacing: -0.6px;
   white-space: nowrap;
@@ -1215,7 +1223,7 @@ footer > a:last-child:not(:first-child) {
   flex-wrap: nowrap;
   justify-content: flex-end;
   gap: 18px;
-  margin: 0;
+  margin: 3px 0 0;
   padding: 0;
   border: 0;
   font-size: 14px;
@@ -1366,7 +1374,12 @@ textarea {
   .compact-header {
     align-items: flex-start;
   }
+  .compact-header .wordmark {
+    padding-bottom: 7px;
+    margin-bottom: -9px;
+  }
   .compact-header .topnav {
+    margin-top: 0;
     flex-basis: 100%;
     justify-content: flex-start;
     gap: clamp(7px, 3vw, 14px);
@@ -1384,6 +1397,7 @@ textarea {
   text-decoration: none;
   white-space: nowrap;
 }
+.compact-header .wordmark:hover,
 .compact-header .topnav a:hover {
   border-color: var(--muted-foreground);
 }
