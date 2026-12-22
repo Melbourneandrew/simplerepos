@@ -159,7 +159,7 @@ try {
       ('local-owner','https://local.invalid','local-owner','local-owner','owner@example.invalid'),
       ('local-other','https://local.invalid','local-other','local-other','other@example.invalid');
     INSERT INTO repos(id,owner_id,name,artifact_name,visibility,status,default_branch)
-      VALUES('fixture-repo','local-owner','objects','local-objects','public','ready','main');
+      VALUES('fixture-repo','local-owner','objects','sr-00000000-0000-4000-8000-000000000001','public','ready','main');
   `);
   function session(user: string) {
     const token = randomBytes(32).toString("hex");
@@ -377,12 +377,11 @@ try {
         );
       };
       assert.equal((await tab.goto(origin + historyUrl))?.status(), 200);
-      const picker = tab.locator(".branch-picker > summary");
+
       await expect(tab.getByRole("heading", { name: "First-parent history" })).toBeVisible();
       await fits();
-      await picker.focus();
-      await tab.keyboard.press("Enter");
-      const all = tab.getByRole("link", { name: "Browse all branches" });
+
+      const all = tab.getByRole("link", { name: /Switch branches/ });
       await expect(all).toBeVisible();
       await fits();
       const inViewport = await all.boundingBox();
@@ -391,7 +390,7 @@ try {
         `${width}px picker link clipped`,
       );
       await measure(`picker Branches ${width}px`, discovery, async () => {
-        await all.click();
+        await all.press("Enter");
         const url = new URL(tab.url());
         assert.equal(url.pathname, `${base}/branches`);
         assert.equal(url.searchParams.get("branchView"), "commits");
@@ -425,6 +424,55 @@ try {
         `PASS ${width}px with JS disabled: keyboard picker, all branches, history/path preserved, no overflow`,
       );
     }
+    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    await context.addCookies([
+      { name: "__Host-sr-session", value: owner, secure: true, url: origin },
+    ]);
+    const tab = await context.newPage();
+    tab.setDefaultTimeout(7000);
+    const settings = `${base}/settings`;
+    for (const token of [undefined, nonowner]) {
+      assert.equal((await http(settings, token)).status, 404);
+      assert.ok(!(await http(historyUrl, token)).body.includes(">Settings<"));
+    }
+    await tab.goto(origin + historyUrl);
+    await tab.route(
+      "**/settings*",
+      async (route) => {
+        await delay(350);
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    await tab.getByRole("link", { name: "Settings" }).click();
+    await tab.waitForSelector("html[data-navigating]");
+    await tab.getByRole("button", { name: "Make private" }).click();
+    await expect(tab.getByRole("button", { name: "Make public" })).toBeVisible();
+    await expect(tab.locator("html[data-navigating]")).toHaveCount(0);
+    for (const token of [undefined, nonowner]) {
+      await page(rawUrl, "File unavailable.", token, 404);
+      await page(fileUrl, "Repository unavailable.", token);
+    }
+    await page(rawUrl, payload, owner);
+    await tab.getByRole("checkbox").check();
+    await tab.getByRole("button", { name: "Make public" }).click();
+    await expect(tab.getByRole("button", { name: "Make private" })).toBeVisible();
+    await page(rawUrl, payload);
+    await tab.locator("input[name=confirm]").fill("wrong");
+    await tab.getByRole("button", { name: "Delete repository" }).click();
+    await expect(tab.getByRole("alert")).toContainText("didn’t match");
+    await page(rawUrl, payload);
+    await tab.locator("input[name=confirm]").fill(base.slice(1));
+    await tab.getByRole("button", { name: "Delete repository" }).click();
+    await tab.waitForURL(`${origin}/?scope=mine`);
+    assert.equal(fixture.prepare("SELECT 1 FROM fixture_provider").get(), undefined);
+    for (const token of [owner, nonowner, undefined]) {
+      await page(rawUrl, "File unavailable.", token, 404);
+      assert.equal((await http(settings, token)).status, 404);
+    }
+    console.log(
+      "PASS owner-only controls, navigation progress, privacy after cached reads, publish and confirmed deletion only",
+    );
   } finally {
     await browser.close();
   }

@@ -1,9 +1,9 @@
-import { GitCommitHorizontal } from "lucide-react";
+import { GitBranch, GitCommitHorizontal } from "lucide-react";
 import Link from "next/link";
 import { readOutcome } from "../browser/outcome";
 import { authorTimestamp, browserUrl } from "../browser/urls";
 import type { makeRepositoryReads, ReadRequest, RevisionSelection } from "../server/reads";
-import { Branches, Clone, Frame, Notice } from "./repository-views";
+import { Clone, Frame, Notice } from "./repository-views";
 
 /** History must not depend on tree size, README availability or inline preview limits. */
 export async function RepositoryHistory({
@@ -82,29 +82,28 @@ export async function RepositoryHistory({
       section="commits"
     >
       <div className="code-toolbar">
-        <details className="branch-picker">
-          <summary>
-            {snapshot?.kind === "resolved" ? snapshot.selectedBranch : revision.slice(0, 7)} ·
-            Switch branches
-          </summary>
-          <div className="popover">
-            {snapshot?.kind === "resolved" ? (
-              <Branches branches={snapshot.branches} base={base} section="commits" path={path} />
-            ) : null}
-            <Link
-              prefetch={false}
-              href={browserUrl(base, "branches", path, revision, { branchView: "commits" })}
-            >
-              Browse all branches
-            </Link>
-          </div>
-        </details>
+        <Link
+          className="branch-switch"
+          prefetch={false}
+          href={browserUrl(base, "branches", path, revision, { branchView: "commits" })}
+          title="Browse all branches"
+        >
+          <GitBranch size={15} />{" "}
+          <span>
+            {snapshot?.kind === "resolved"
+              ? (snapshot.selectedBranch ?? revision.slice(0, 7))
+              : revision.slice(0, 7)}
+          </span>{" "}
+          Switch branches
+        </Link>
         <Clone remote={remote} visibility={history.value.repository.visibility} />
       </div>
-      <h2>First-parent history</h2>
-      <p className="muted">
-        50 commits per page · pinned at <code className="history-revision">{revision}</code>
-      </p>
+      <div className="history-heading">
+        <h2>First-parent history</h2>
+        <span>
+          Pinned at <code title={revision}>{revision.slice(0, 7)}</code>
+        </span>
+      </div>
       <div className="bordered-list">
         {history.value.result.commits.map((commit) => (
           <div className="commit-row" key={commit.hash}>
@@ -133,7 +132,7 @@ export async function RepositoryHistory({
           Older commits
         </Link>
       ) : (
-        <p className="muted">End of first-parent history.</p>
+        <p className="history-end">End of first-parent history.</p>
       )}
     </Frame>
   );

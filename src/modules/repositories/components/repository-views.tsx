@@ -1,4 +1,12 @@
-import { BookOpen, Code2, File, Folder, GitBranch, GitCommitHorizontal } from "lucide-react";
+import {
+  BookOpen,
+  Code2,
+  File,
+  Folder,
+  GitBranch,
+  GitCommitHorizontal,
+  Settings,
+} from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/modules/shared/ui/badge";
@@ -10,6 +18,7 @@ import { SafeMarkdown } from "./safe-markdown";
 
 type Branch = { name: string; hash: string };
 type Repository = {
+  isOwner?: boolean;
   owner: string;
   name: string;
   description: string;
@@ -42,7 +51,7 @@ function Frame({
   base: string;
   revision?: string;
   path: string[];
-  section: Section;
+  section: Section | "settings";
   children: ReactNode;
 }) {
   return (
@@ -86,6 +95,17 @@ function Frame({
             {label}
           </Link>
         ))}
+        {repository.isOwner && (
+          <Link
+            prefetch={false}
+            href={`${base}/settings`}
+            aria-current={section === "settings" ? "page" : undefined}
+            className={section === "settings" ? "selected" : undefined}
+          >
+            <Settings size={15} />
+            Settings
+          </Link>
+        )}
       </nav>
       {children}
     </>

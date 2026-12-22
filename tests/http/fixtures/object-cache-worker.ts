@@ -7,7 +7,7 @@ export * from "../../../src/worker";
 const first = "a".repeat(40);
 const second = "b".repeat(40);
 const fileText = "Immutable fixture file\n";
-const repoName = "local-objects";
+const repoName = "sr-00000000-0000-4000-8000-000000000001";
 const root = "c".repeat(40),
   docs = "d".repeat(40),
   readme = "e".repeat(40),
@@ -60,6 +60,11 @@ globalThis.fetch = async (input, init) => {
 
 function binding(db: D1Database) {
   return {
+    async delete(name: string) {
+      if (name !== repoName) throw Error("Unknown fixture repository");
+      const result = await db.prepare("DELETE FROM fixture_provider").run();
+      return result.meta.changes === 1;
+    },
     async get(name: string) {
       await count(db, "get", name);
       if (name !== repoName) throw Error("Unknown fixture repository");

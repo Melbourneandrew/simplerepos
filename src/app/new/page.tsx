@@ -31,7 +31,7 @@ export default async function New() {
           </p>
         ) : pending.value.length ? (
           <section>
-            <h2>Incomplete creations</h2>
+            <h2>Pending operations</h2>
             {pending.value.map((r) => (
               <details key={r.id}>
                 <summary>
@@ -48,7 +48,11 @@ export default async function New() {
                       requestKey: r.requestKey,
                     }}
                   />
-                ) : null}
+                ) : (
+                  <a href={`/${context.viewer?.username}/${r.name}/settings`}>
+                    Review repository settings
+                  </a>
+                )}
               </details>
             ))}
           </section>
