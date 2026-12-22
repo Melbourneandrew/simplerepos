@@ -13,6 +13,7 @@ import { makeGitCredentials } from "../git/credentials";
 import { ArtifactConfiguration } from "../repositories/domain/input";
 import { makeRepositoryCreation } from "../repositories/server/creation";
 import { makeRepositoryReads } from "../repositories/server/reads";
+import { makeSettings } from "../repositories/server/settings";
 
 /** React cache deduplicates within one render, never across requests or users. */
 export const browserContext = cache(async () => {
@@ -40,6 +41,7 @@ export const browserContext = cache(async () => {
   return {
     viewer: user ? { id: user.id, username: user.username } : undefined,
     canonicalOrigin: canonical.origin,
+    settings: makeSettings(env.DB, env.ARTIFACTS, configuration),
     reads: makeRepositoryReads(metadata, env.ARTIFACTS, configuration),
     creation: makeRepositoryCreation(persistence, metadata, env.ARTIFACTS, configuration),
     credentials: makeGitCredentials(persistence),

@@ -65,9 +65,7 @@ const safeToken = {
   revokedAt: tokens.revokedAt,
 };
 
-// Accept D1Database, not a replica session. Every authorization query uses the primary.
-export function makePersistence(binding: D1Database) {
-  const db = database(binding);
+export function makeAtomicBatch(binding: D1Database) {
   const dialect = new SQLiteAsyncDialect();
   // Drizzle 0.45.4 batch assumes a .stmt on parameterized SQLiteRaw queries.
   // Compile with Drizzle, then use the native atomic D1 batch instead; never
@@ -79,6 +77,12 @@ export function makePersistence(binding: D1Database) {
         return binding.prepare(compiled.sql).bind(...compiled.params);
       }),
     );
+  return atomicBatch;
+}
+// Accept D1Database, not a replica session. Every authorization query uses the primary.
+export function makePersistence(binding: D1Database) {
+  const db = database(binding);
+  const atomicBatch = makeAtomicBatch(binding);
   const identityWhere = (identity: Identity) =>
     and(
       eq(users.accessIssuer, identity.accessIssuer),
@@ -285,6 +289,7 @@ export function makePersistence(binding: D1Database) {
               eq(repos.ownerId, ownerId),
               eq(repos.artifactName, artifactName),
               ne(repos.status, "ready"),
+              sql`${repos.requestKey} IS NOT NULL`,
             ),
           );
         return result.meta.changes === 1;

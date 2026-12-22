@@ -19,3 +19,11 @@ Directory cursors bind scope, viewer, query and position. History cursors bind r
 The read coordinator shares one deadline across primary metadata and provider work. It checks durable initialization before reads; uncertain initialization is retryable, an absent established default is not replaced, and nonempty refs without an established default are not called empty. Raw and commit/history calls require an explicit immutable hash. Once resolved, later read failures carry that hash for an unchanged retry. A small completion margin on provider waits lets an optional README timeout preserve the already-read directory before the scope deadline. Raw responses force attachment/octet-stream, nosniff, sandbox and no-store.
 
 First-push orchestration and browser integration are implemented. Hosted functional Git/Artifacts checks passed on the recorded release; full readiness remains separate from those checks and from the independent OTP work.
+
+## Owner settings
+
+The Settings tab uses the current browser session and primary D1 owner ID. Visibility changes compare the repository ID and previous visibility. Publishing requires an explicit acknowledgement. Making a repository private blocks subsequent anonymous browser, raw and Git reads, including previously cached objects. It cannot recall existing copies.
+
+Deletion requires the exact owner/name. After checking the Artifacts mapping, an atomic batch retires the creation key and makes the reservation private, failed and non-resumable. Only a matching released request identifies a deletion in progress. The opaque Artifacts name is never reused. Once removal or absence is confirmed, the initialization record and reservation are removed together. If a provider response is lost, retry from Settings or the pending operations list under New repository.
+
+Run `npm run test:db` for stale actions, races, mismatches and retries. After `npm run build:worker`, run `npx tsx tests/http/check-object-cache.ts` for isolated loopback staging with temporary D1, fixture Git objects, browser navigation and owner/non-owner checks.

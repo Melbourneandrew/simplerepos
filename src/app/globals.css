@@ -356,6 +356,7 @@ h1 {
 .clone-picker {
   position: relative;
 }
+.branch-switch,
 .branch-picker summary,
 .clone-picker summary {
   display: flex;
@@ -775,9 +776,6 @@ h1 {
   margin-left: auto;
   font-size: 12px;
   color: #969ca1;
-}
-.history-revision {
-  overflow-wrap: anywhere;
 }
 .commit-row {
   display: flex;
@@ -1712,4 +1710,108 @@ textarea {
 .agent-prompt-text:focus {
   outline: 2px solid var(--foreground);
   outline-offset: 2px;
+}
+.branch-switch {
+  max-width: 100%;
+  white-space: nowrap;
+}
+.branch-switch span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 18ch;
+  font-family: monospace;
+}
+.branch-switch:hover {
+  background: #242629;
+  text-decoration: none;
+}
+.history-heading {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 24px 0 12px;
+}
+.history-heading h2,
+.repo-settings h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.history-heading span,
+.history-end {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.history-end {
+  margin-top: 16px;
+}
+.repo-settings {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.repo-settings section {
+  padding: 0 0 26px;
+}
+.repo-settings section + section {
+  border-top: 1px solid var(--border);
+  padding-top: 24px;
+}
+.repo-settings p {
+  color: var(--muted-foreground);
+  max-width: 66ch;
+  margin: 8px 0 16px;
+}
+.repo-settings form {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+.repo-settings .live-input {
+  display: block;
+  margin-top: 8px;
+  width: min(100%, 360px);
+}
+.repo-settings .destructive,
+.repo-settings [role="alert"] {
+  color: #ff928d;
+}
+@media (max-width: 480px) {
+  .repo-tabs {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .repo-tabs a svg {
+    display: none;
+  }
+}
+html[data-navigating]::after {
+  content: "";
+  position: fixed;
+  pointer-events: none;
+  inset: 0 auto auto 0;
+  width: 25%;
+  height: 2px;
+  background: #58a6ff;
+  z-index: 9999;
+  animation: route-progress 1.6s ease-in-out infinite alternate;
+  animation-delay: 100ms;
+  opacity: 0;
+}
+@keyframes route-progress {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(300%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-navigating]::after {
+    animation: none;
+    opacity: 1;
+    width: 100%;
+  }
 }
